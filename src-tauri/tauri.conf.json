@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.looseleaf.affine",
   "build": {
-    "beforeDevCommand": "npm --prefix ../apps/web run dev",
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:5173",
-    "beforeBuildCommand": "npm --prefix ../apps/web run build",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../apps/web/dist"
   },
   "app": {

@@ -1,0 +1,294 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-and-web-e2e:
+    name: Rust Workspace & Web E2E (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+
+      - name: Run Rust workspace clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Install web dependencies, typecheck, and build
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Build local Axum server (la-server)
+        run: cargo build -p la-server
+
+      - name: Install Playwright Chromium and system deps
+        working-directory: apps/web
+        run: npx playwright install chromium --with-deps
+
+      - name: Run Playwright E2E suite (7/7 specs + 14 screenshots)
+        working-directory: apps/web
+        env:
+          LA_SCREENSHOT_DIR: ${{ github.workspace }}/e2e-screenshots
+        run: npm run test:e2e
+
+      - name: Upload Playwright E2E visual screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: ${{ github.workspace }}/e2e-screenshots
+          if-no-files-found: warn
+          retention-days: 14
+
+  macos-build-and-test:
+    name: macOS Desktop Bundle & Smoke Tests
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            src-tauri -> src-tauri/target
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Run Rust workspace and Tauri shell tests
+        run: |
+          cargo test --workspace
+          cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Install web dependencies and build frontend
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build native macOS Tauri v2 desktop bundle (.app & .dmg)
+        env:
+          CI: "true"
+        run: npx --prefix apps/web tauri build --bundles app,dmg
+
+      - name: Verify macOS bundle outputs
+        run: |
+          ls -lh src-tauri/target/release/bundle/macos/
+          ls -lh src-tauri/target/release/bundle/dmg/
+
+      - name: Build la-server for macOS smoke tests
+        run: cargo build -p la-server
+
+      - name: Run macOS Playwright smoke specs
+        working-directory: apps/web
+        run: |
+          npx playwright install chromium
+          npx playwright test e2e/01-workspace-views.spec.ts e2e/04-edgeless-whiteboard.spec.ts
+
+      - name: Upload macOS desktop bundle artifact (.dmg & .app)
+        uses: actions/upload-artifact@v4
+        with:
+          name: looseleaf-affine-macos-bundle
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/macos/*.app
+          if-no-files-found: error
+          retention-days: 14
+
+  android-apk-and-emulator:
+    name: Android APK Build & Live KVM Emulator Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> src-tauri/target
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27.2.12479018, Platforms 35/36, and Build-Tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Install web dependencies and build frontend
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Ensure Android project scaffold exists and build universal debug APK (aarch64 + x86_64)
+        run: |
+          if [ ! -d src-tauri/gen/android ]; then
+            npx --prefix apps/web tauri android init --ci --skip-targets-install
+          fi
+          npx --prefix apps/web tauri android build --apk --debug --target aarch64 --target x86_64 --ci
+
+      - name: Verify APK structure with apkanalyzer and unzip
+        run: |
+          APK="src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk"
+          APKANALYZER="$(command -v apkanalyzer || echo "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer")"
+          ls -lh "$APK"
+          APP_ID=$("$APKANALYZER" manifest application-id "$APK")
+          echo "Application ID: $APP_ID"
+          test "$APP_ID" = "com.looseleaf.affine"
+          "$APKANALYZER" apk summary "$APK"
+          unzip -l "$APK" | grep "lib/arm64-v8a/liblooseleaf_affine_lib.so"
+          unzip -l "$APK" | grep "lib/x86_64/liblooseleaf_affine_lib.so"
+          unzip -l "$APK" | grep "assets/tauri.conf.json"
+          strings src-tauri/target/x86_64-linux-android/debug/liblooseleaf_affine_lib.so | grep -q "/fonts/KevinSans-Regular.woff2"
+          strings src-tauri/target/x86_64-linux-android/debug/liblooseleaf_affine_lib.so | grep -q "/fonts/KevinSans-Bold.woff2"
+          strings src-tauri/target/x86_64-linux-android/debug/liblooseleaf_affine_lib.so | grep -q "/index.html"
+
+      - name: Boot KVM Android Emulator, install APK, launch MainActivity, and capture screenshot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK="src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk"
+            adb wait-for-device
+            adb shell input keyevent 82 || true
+            adb install -r "$APK"
+            adb logcat -c
+            adb shell am start -W -n com.looseleaf.affine/.MainActivity
+            sleep 15
+            PID=$(adb shell pidof com.looseleaf.affine | tr -d '\r\n')
+            echo "com.looseleaf.affine PID: ${PID}"
+            test -n "$PID"
+            adb logcat -d > android-logcat.txt
+            if grep -A 5 -E "FATAL EXCEPTION|UnsatisfiedLinkError|Fatal signal|SIGSEGV" android-logcat.txt | grep -q -E "com\.looseleaf\.affine|looseleaf_affine_lib"; then
+              echo "Detected fatal crash in Android logcat for com.looseleaf.affine!"
+              grep -B 2 -A 15 -E "FATAL EXCEPTION|UnsatisfiedLinkError|Fatal signal|SIGSEGV" android-logcat.txt | tail -n 120
+              exit 1
+            fi
+            adb exec-out screencap -p > android-emulator-screenshot.png
+            ls -lh android-emulator-screenshot.png
+            test -s android-emulator-screenshot.png
+
+      - name: Upload Android debug APK and live emulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: looseleaf-affine-android-debug
+          path: |
+            src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+            android-emulator-screenshot.png
+            android-logcat.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  windows-build:
+    name: Windows Desktop Build & Tests
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            src-tauri -> src-tauri/target
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Run Rust workspace and Tauri shell tests
+        run: |
+          cargo test --workspace
+          cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Install web dependencies and build frontend
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build native Windows Tauri v2 executable (--no-bundle)
+        run: npx --prefix apps/web tauri build --no-bundle
+
+      - name: Verify native Windows executable
+        shell: pwsh
+        run: |
+          Get-Item src-tauri/target/release/looseleaf-affine.exe
