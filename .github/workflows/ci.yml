@@ -225,6 +225,39 @@ jobs:
             ls -la /dev/kvm
           fi
 
+      - name: Prepare Android Emulator smoke test script
+        run: |
+          cat <<'EOF' > /tmp/android-emulator-smoke.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          APK="src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk"
+          adb wait-for-device
+          adb shell input keyevent 82 || true
+          adb install -r "$APK"
+          adb logcat -c
+          adb shell am start -W -n com.looseleaf.affine/.MainActivity
+          sleep 15
+
+          PID="$(adb shell pidof com.looseleaf.affine | tr -d '\r\n' || true)"
+          echo "com.looseleaf.affine PID: ${PID}"
+          test -n "$PID"
+          adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+
+          adb logcat -d > android-logcat.txt
+          if grep -A 5 -E "FATAL EXCEPTION|UnsatisfiedLinkError|Fatal signal|SIGSEGV" android-logcat.txt | grep -q -E "com\.looseleaf\.affine|looseleaf_affine_lib"; then
+            echo "Detected fatal crash in Android logcat for com.looseleaf.affine!"
+            grep -B 2 -A 15 -E "FATAL EXCEPTION|UnsatisfiedLinkError|Fatal signal|SIGSEGV" android-logcat.txt | tail -n 120
+            exit 1
+          fi
+
+          adb exec-out screencap -p > android-emulator-screenshot.png
+          ls -lh android-emulator-screenshot.png
+          file android-emulator-screenshot.png
+          test -s android-emulator-screenshot.png
+          EOF
+          chmod +x /tmp/android-emulator-smoke.sh
+
       - name: Boot KVM Android Emulator, install APK, launch MainActivity, and capture screenshot
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -234,27 +267,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            set -euo pipefail
-            APK="src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk"
-            adb wait-for-device
-            adb shell input keyevent 82 || true
-            adb install -r "$APK"
-            adb logcat -c
-            adb shell am start -W -n com.looseleaf.affine/.MainActivity
-            sleep 15
-            PID=$(adb shell pidof com.looseleaf.affine | tr -d '\r\n')
-            echo "com.looseleaf.affine PID: ${PID}"
-            test -n "$PID"
-            adb logcat -d > android-logcat.txt
-            if grep -A 5 -E "FATAL EXCEPTION|UnsatisfiedLinkError|Fatal signal|SIGSEGV" android-logcat.txt | grep -q -E "com\.looseleaf\.affine|looseleaf_affine_lib"; then
-              echo "Detected fatal crash in Android logcat for com.looseleaf.affine!"
-              grep -B 2 -A 15 -E "FATAL EXCEPTION|UnsatisfiedLinkError|Fatal signal|SIGSEGV" android-logcat.txt | tail -n 120
-              exit 1
-            fi
-            adb exec-out screencap -p > android-emulator-screenshot.png
-            ls -lh android-emulator-screenshot.png
-            test -s android-emulator-screenshot.png
+          script: bash /tmp/android-emulator-smoke.sh
 
       - name: Upload Android debug APK and live emulator screenshot
         if: always()
