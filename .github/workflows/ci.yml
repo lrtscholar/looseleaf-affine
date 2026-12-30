@@ -168,14 +168,24 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK 27.2.12479018, Platforms 35/36, and Build-Tools
+      - name: Configure preinstalled Android SDK & install NDK 27.2.12479018, Platforms 35/36, Build-Tools
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$ANDROID_SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK" >> "$GITHUB_ENV"
+          CMDLINE_BIN="$(dirname "$(find "$ANDROID_SDK/cmdline-tools" -name sdkmanager | sort -V | tail -n 1)")"
+          echo "Using Android cmdline-tools at: $CMDLINE_BIN"
+          if [ ! -e "$ANDROID_SDK/cmdline-tools/latest" ]; then
+            sudo ln -s "$(dirname "$CMDLINE_BIN")" "$ANDROID_SDK/cmdline-tools/latest" || true
+          fi
+          echo "$CMDLINE_BIN" >> "$GITHUB_PATH"
+          echo "$ANDROID_SDK/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$CMDLINE_BIN:$ANDROID_SDK/platform-tools:$PATH"
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_SDK" --licenses >/dev/null || true
+          set -o pipefail
+          sdkmanager --sdk_root="$ANDROID_SDK" "ndk;27.2.12479018" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+          echo "NDK_HOME=$ANDROID_SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Install web dependencies and build frontend
         working-directory: apps/web
@@ -193,7 +203,7 @@ jobs:
       - name: Verify APK structure with apkanalyzer and unzip
         run: |
           APK="src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk"
-          APKANALYZER="$(command -v apkanalyzer || echo "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer")"
+          APKANALYZER="$(command -v apkanalyzer || find "$ANDROID_HOME/cmdline-tools" -name apkanalyzer | sort -V | tail -n 1)"
           ls -lh "$APK"
           APP_ID=$("$APKANALYZER" manifest application-id "$APK")
           echo "Application ID: $APP_ID"
@@ -205,6 +215,15 @@ jobs:
           strings src-tauri/target/x86_64-linux-android/debug/liblooseleaf_affine_lib.so | grep -q "/fonts/KevinSans-Regular.woff2"
           strings src-tauri/target/x86_64-linux-android/debug/liblooseleaf_affine_lib.so | grep -q "/fonts/KevinSans-Bold.woff2"
           strings src-tauri/target/x86_64-linux-android/debug/liblooseleaf_affine_lib.so | grep -q "/index.html"
+
+      - name: Enable KVM permissions for Android Emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            ls -la /dev/kvm
+          fi
 
       - name: Boot KVM Android Emulator, install APK, launch MainActivity, and capture screenshot
         uses: reactivecircus/android-emulator-runner@v2
