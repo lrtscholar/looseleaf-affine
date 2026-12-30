@@ -52,6 +52,8 @@ export function TopWorkbenchBar(): React.JSX.Element {
     requestPresentation,
     triggerNewDoc,
     openSettings,
+    aiCopilotOpen,
+    toggleAiCopilot,
   } = useWorkspace()
 
   const [titleDraft, setTitleDraft] = React.useState("")
@@ -202,8 +204,25 @@ export function TopWorkbenchBar(): React.JSX.Element {
           </button>
         </div>
 
-        {/* Split View & Quick Theme / Shortcuts Triggers */}
+        {/* Split View, AI Copilot & Quick Theme / Shortcuts Triggers */}
         <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={toggleAiCopilot}
+            data-testid="btn-ai-copilot"
+            title={aiCopilotOpen ? "Close AI Copilot (Ctrl/Cmd+J)" : "Open AI Copilot (Ctrl/Cmd+J)"}
+            aria-pressed={aiCopilotOpen}
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded border px-2 font-hand text-xs font-bold transition-colors",
+              aiCopilotOpen
+                ? "border-ink-you bg-sticky-blue/75 text-ink"
+                : "border-ink-you/40 bg-paper/70 text-ink-you hover:border-ink-you hover:bg-sticky-blue/40",
+            )}
+          >
+            <Icon name="sparkles" size={13} />
+            <span>AI</span>
+          </button>
+
           <button
             type="button"
             onClick={toggleSplitView}

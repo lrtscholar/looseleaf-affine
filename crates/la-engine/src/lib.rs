@@ -22,6 +22,7 @@ use parking_lot::Mutex;
 
 pub use error::{EngineError, EngineResult};
 pub use handlers::canvas::MindmapMutation;
+pub use la_ai;
 pub use la_canvas;
 pub use la_crdt;
 pub use la_io;
@@ -348,6 +349,18 @@ impl Engine {
             workspace_id,
             doc_id,
         )?)
+    }
+
+    /// Run 3-signal Hybrid GraphRAG retrieval directly without LLM synthesis (used by `la-mcp`).
+    pub fn hybrid_search_only(
+        &self,
+        workspace_id: &WorkspaceId,
+        query: &str,
+        scope_doc_id: Option<&str>,
+        limit: usize,
+    ) -> EngineResult<Vec<la_model::HybridHit>> {
+        let guard = self.inner.lock();
+        handlers::ai::hybrid_search_only(&guard, workspace_id, query, scope_doc_id, limit)
     }
 
     /// Inspect persisted CRDT op-log entries for a document (useful for sync & diagnostics).

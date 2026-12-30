@@ -4,6 +4,7 @@ pub mod error;
 pub mod extract;
 pub mod index;
 pub mod links;
+pub mod vectors;
 
 pub use error::{Result, SearchError};
 pub use extract::{
@@ -18,6 +19,10 @@ pub use links::{
     build_link_graph_report, extract_bundle_links, extract_doc_links, extract_wiki_targets,
     get_backlinks, get_backlinks_from_docs, get_outgoing_links, get_outgoing_links_from_docs,
     is_orphan_node, normalize_title_key, orphan_doc_ids,
+};
+pub use vectors::{
+    EMBED_DIMS, cosine_int8, embed_and_quantize_local, embed_text_local, hybrid_search,
+    quantize_mrl_int8, reindex_doc_vectors, reindex_workspace_vectors, stem_token, tokenize_terms,
 };
 
 /// Crate identifier constant.

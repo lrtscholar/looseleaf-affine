@@ -1189,6 +1189,214 @@ export type RpcRequest =
       op: "importWorkspaceZip"
       params: { archiveBase64: string; workspaceName?: string | null }
     }
+  // Phase 2: Local AI, Hybrid RAG, Undoable Agent, Verification & Feedback
+  | { op: "getAiStatus"; params: { workspaceId: WorkspaceId } }
+  | { op: "updateAiConfig"; params: { workspaceId: WorkspaceId; config: AiConfig } }
+  | { op: "discoverLocalProviders"; params: Record<string, never> }
+  | { op: "reindexEmbeddings"; params: { workspaceId: WorkspaceId } }
+  | {
+      op: "hybridRagQuery"
+      params: {
+        workspaceId: WorkspaceId
+        query: string
+        scopeDocId?: DocId | null
+        limit?: number | null
+      }
+    }
+  | {
+      op: "runAgentAction"
+      params: {
+        workspaceId: WorkspaceId
+        docId?: DocId | null
+        prompt: string
+        actionHint?: AgentActionHint | null
+        confirmed?: boolean
+      }
+    }
+  | { op: "runMarginReview"; params: { workspaceId: WorkspaceId; docId: DocId } }
+  | { op: "verifyDatabase"; params: { workspaceId: WorkspaceId; databaseId: DatabaseId } }
+  | {
+      op: "submitAiFeedback"
+      params: {
+        workspaceId: WorkspaceId
+        interactionId: string
+        rating: AiFeedbackRating
+        reasonTag?: string | null
+        note?: string | null
+        prompt: string
+        outputSummary: string
+      }
+    }
+  | { op: "listAiFeedback"; params: { workspaceId: WorkspaceId; limit?: number | null } }
+
+// -----------------------------------------------------------------------------
+// Local AI, Hybrid RAG & Agent (`ai.rs`)
+// -----------------------------------------------------------------------------
+
+export type AiProviderKind = "auto" | "localBuiltin" | "openaiCompat"
+
+export interface HardwareProfile {
+  os: string
+  arch: string
+  cpuCores: number
+  totalRamGb: number
+  recommendedTier: string
+  recommendedLlm: string
+  recommendedEmbedder: string
+  recommendedReranker: string
+}
+
+export interface DetectedProvider {
+  id: string
+  name: string
+  kind: AiProviderKind
+  endpointUrl: string
+  available: boolean
+  models: string[]
+  latencyMs?: number | null
+}
+
+export interface AiConfig {
+  providerKind: AiProviderKind
+  endpointUrl: string
+  modelName: string
+  embedModelName: string
+  temperature: number
+  maxRagChunks: number
+  enableLinkGraphBoost: boolean
+  enableFeedbackMemory: boolean
+}
+
+export interface AiStatus {
+  hardwareProfile: HardwareProfile
+  providers: DetectedProvider[]
+  activeConfig: AiConfig
+  indexedChunks: number
+  indexedVectors: number
+  feedbackCount: number
+  mcpCommand: string
+}
+
+export interface ReindexStats {
+  docsIndexed: number
+  chunksIndexed: number
+  vectorsStored: number
+  dims: number
+}
+
+export interface RagCitation {
+  index: number
+  docId: DocId
+  docTitle: string
+  blockId?: BlockId | null
+  snippet: string
+  score: number
+  sourceKind: string
+}
+
+export interface HybridHit {
+  chunkId: string
+  docId: DocId
+  docTitle: string
+  blockId?: BlockId | null
+  sourceKind: string
+  snippet: string
+  ftsRank?: number | null
+  vecScore?: number | null
+  graphBoost?: number | null
+  rrfScore: number
+  rerankScore: number
+}
+
+export interface RagAnswer {
+  interactionId: string
+  answerMarkdown: string
+  citations: RagCitation[]
+  retrievalHits: HybridHit[]
+  providerUsed: string
+  modelUsed: string
+  latencyMs: number
+  grounded: boolean
+}
+
+export type AgentActionHint =
+  | "auto"
+  | "outlineToMindmap"
+  | "outlineToSlides"
+  | "stickiesToKanban"
+  | "stickiesToFrames"
+  | "nlToCollection"
+  | "autoTagAndLink"
+  | "verifyDatabase"
+  | "marginReview"
+
+export type AgentExecutionStatus = "executed" | "needsConfirmation"
+
+export interface AgentChangeItem {
+  kind: string
+  targetId: string
+  docId?: DocId | null
+  label: string
+  detail: string
+}
+
+export type VerificationWarningSeverity = "info" | "warning" | "error"
+
+export interface VerificationWarning {
+  id: string
+  severity: VerificationWarningSeverity
+  targetId: string
+  field?: string | null
+  message: string
+  suggestedFix?: string | null
+}
+
+export interface FollowUpChip {
+  label: string
+  prompt: string
+  actionHint: AgentActionHint
+}
+
+export interface AgentExecutionResult {
+  interactionId: string
+  status: AgentExecutionStatus
+  summary: string
+  confirmationReason?: string | null
+  plannedActions: string[]
+  changes: AgentChangeItem[]
+  verificationWarnings: VerificationWarning[]
+  followUpChips: FollowUpChip[]
+  undoDocIds: DocId[]
+  providerUsed: string
+  latencyMs: number
+}
+
+export interface MarginReviewResult {
+  interactionId: string
+  commentsCreated: LocalComment[]
+  warnings: VerificationWarning[]
+  summary: string
+}
+
+export interface DatabaseVerificationResult {
+  checkedRows: number
+  warnings: VerificationWarning[]
+  summary: string
+}
+
+export type AiFeedbackRating = "up" | "down"
+
+export interface AiFeedbackEvent {
+  id: string
+  workspaceId: WorkspaceId
+  interactionId: string
+  rating: AiFeedbackRating
+  reasonTag?: string | null
+  note?: string | null
+  prompt: string
+  outputSummary: string
+  createdAt: IsoDateTime
+}
 
 export type RpcData =
   | { kind: "ack" }
@@ -1226,6 +1434,17 @@ export type RpcData =
   | { kind: "exportedWorkspaceZip"; value: ExportedWorkspaceZip }
   | { kind: "importedWorkspace"; value: ImportedWorkspaceResult }
   | { kind: "count"; value: number }
+  // Phase 2 AI payloads
+  | { kind: "aiStatus"; value: AiStatus }
+  | { kind: "aiConfig"; value: AiConfig }
+  | { kind: "detectedProviders"; value: DetectedProvider[] }
+  | { kind: "reindexStats"; value: ReindexStats }
+  | { kind: "ragAnswer"; value: RagAnswer }
+  | { kind: "agentExecutionResult"; value: AgentExecutionResult }
+  | { kind: "marginReviewResult"; value: MarginReviewResult }
+  | { kind: "databaseVerificationResult"; value: DatabaseVerificationResult }
+  | { kind: "aiFeedbackEvent"; value: AiFeedbackEvent }
+  | { kind: "aiFeedbackList"; value: AiFeedbackEvent[] }
 
 export type RpcResponse =
   | { status: "ok"; data: RpcData }

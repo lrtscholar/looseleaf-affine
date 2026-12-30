@@ -20,6 +20,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { AiSettingsTab } from "@/features/ai"
 import { cn } from "@/lib/utils"
 import { isMacPlatform, PAPER_STOCK_CHOICES } from "@/store/iconSafety"
 import { type SettingsTab, useWorkspace } from "@/store/workspaceStore"
@@ -84,6 +85,7 @@ const SHORTCUT_GROUPS: ReadonlyArray<{
     title: "Navigation & Workbench",
     items: [
       { label: "Quick Search & Command Palette", mac: ["⌘", "K"], win: ["Ctrl", "K"] },
+      { label: "Toggle Looseleaf AI Copilot", mac: ["⌘", "J"], win: ["Ctrl", "J"] },
       { label: "Create New Document", mac: ["⌘", "N"], win: ["Ctrl", "N"] },
       { label: "Toggle Page ⇄ Edgeless Mode", mac: ["⌥", "S"], win: ["Alt", "S"] },
       { label: "Toggle Order-Pad Sidebar", mac: ["⌘", "\\"], win: ["Ctrl", "\\"] },
@@ -223,6 +225,10 @@ export function SettingsModal(): React.JSX.Element {
             <TabsTrigger value="shortcuts" data-testid="settings-tab-shortcuts">
               <Icon name="command" size={14} />
               <span>Shortcuts</span>
+            </TabsTrigger>
+            <TabsTrigger value="ai" data-testid="settings-tab-ai">
+              <Icon name="sparkles" size={14} />
+              <span>AI &amp; MCP</span>
             </TabsTrigger>
           </TabsList>
 
@@ -719,6 +725,11 @@ export function SettingsModal(): React.JSX.Element {
                   })}
                 </div>
               ))}
+            </TabsContent>
+
+            {/* AI & MCP TAB */}
+            <TabsContent value="ai" data-testid="settings-panel-ai">
+              <AiSettingsTab />
             </TabsContent>
           </div>
         </Tabs>

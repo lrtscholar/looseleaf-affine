@@ -139,15 +139,16 @@ impl EngineInner {
         Ok(())
     }
 
-    /// Reindex a document and its attached databases in SQLite FTS5 and the bidirectional link graph.
+    /// Reindex a document and its attached databases in SQLite FTS5, link graph, and 256-d INT8 vectors.
     pub(crate) fn reindex_doc(&self, doc_id: &str) -> EngineResult<()> {
         if let Some(bundle) = self.storage.load_doc_bundle(doc_id)? {
             la_search::reindex_doc(self.storage.conn(), &bundle)?;
+            la_search::reindex_doc_vectors(self.storage.conn(), &bundle)?;
         }
         Ok(())
     }
 
-    /// Record a document mutation into the undo stack, persist `after`, log CRDT ops, and reindex FTS5.
+    /// Record a document mutation into the undo stack, persist `after`, log CRDT ops, and reindex FTS5 + vectors.
     pub(crate) fn commit_doc_change(
         &mut self,
         before: Doc,
@@ -170,7 +171,7 @@ impl EngineInner {
     }
 
     /// Record a document+database bundle mutation into the undo stack, persist atomically, log CRDT ops,
-    /// and reindex FTS5.
+    /// and reindex FTS5 + vectors.
     pub(crate) fn commit_bundle_change(
         &mut self,
         before_doc: Doc,
@@ -191,6 +192,7 @@ impl EngineInner {
         self.storage.save_doc_bundle(&bundle)?;
         self.record_crdt_ops(after_doc, ops)?;
         la_search::reindex_doc(self.storage.conn(), &bundle)?;
+        la_search::reindex_doc_vectors(self.storage.conn(), &bundle)?;
         Ok(())
     }
 
@@ -216,7 +218,7 @@ impl EngineInner {
     }
 
     /// Execute Undo for `doc_id`, restoring both the `Doc` and its attached `DatabaseModel`s
-    /// and updating SQLite storage + FTS5 search index.
+    /// and updating SQLite storage + FTS5/vector search indexes.
     pub(crate) fn apply_undo(&mut self, doc_id: &str) -> EngineResult<Option<UndoStep>> {
         let Some(step) = self.undo.get_or_create(doc_id).undo() else {
             return Ok(None);
@@ -231,6 +233,7 @@ impl EngineInner {
                 let bundle = DocBundle::new(step.doc.clone(), dbs);
                 self.storage.save_doc_bundle(&bundle)?;
                 la_search::reindex_doc(self.storage.conn(), &bundle)?;
+                la_search::reindex_doc_vectors(self.storage.conn(), &bundle)?;
             }
             None => {
                 self.storage.save_doc(&step.doc)?;
@@ -241,7 +244,7 @@ impl EngineInner {
     }
 
     /// Execute Redo for `doc_id`, restoring both the `Doc` and its attached `DatabaseModel`s
-    /// and updating SQLite storage + FTS5 search index.
+    /// and updating SQLite storage + FTS5/vector search indexes.
     pub(crate) fn apply_redo(&mut self, doc_id: &str) -> EngineResult<Option<UndoStep>> {
         let max_depth = self.undo.get_or_create(doc_id).max_depth();
         let Some(step) = self.undo.get_or_create(doc_id).redo() else {
@@ -257,6 +260,7 @@ impl EngineInner {
                 let bundle = DocBundle::new(step.doc.clone(), dbs);
                 self.storage.save_doc_bundle(&bundle)?;
                 la_search::reindex_doc(self.storage.conn(), &bundle)?;
+                la_search::reindex_doc_vectors(self.storage.conn(), &bundle)?;
             }
             None => {
                 self.storage.save_doc(&step.doc)?;
@@ -266,16 +270,17 @@ impl EngineInner {
         Ok(Some(step))
     }
 
-    /// Clear all in-memory history and search entries for a permanently deleted document.
+    /// Clear all in-memory history, search, and vector entries for a permanently deleted document.
     pub(crate) fn purge_doc_ephemeral(&mut self, doc_id: &str) -> EngineResult<()> {
         la_search::remove_doc(self.storage.conn(), doc_id)?;
+        la_storage::delete_doc_ai_vectors_on_conn(self.storage.conn(), doc_id)?;
         self.undo.remove(doc_id);
         self.db_undo.remove(doc_id);
         self.op_logs.remove(doc_id);
         Ok(())
     }
 
-    /// Ensure existing workspaces have populated search index rows (for resilient reopening).
+    /// Ensure existing workspaces have populated FTS5 and 256-d INT8 vector index rows.
     pub(crate) fn ensure_search_index_populated(&self) -> EngineResult<()> {
         let workspaces = self.storage.list_workspaces()?;
         for ws in &workspaces {
@@ -294,6 +299,14 @@ impl EngineInner {
             ).map_err(la_storage::StorageError::from)?;
             if indexed_count == 0 {
                 la_search::reindex_workspace(self.storage.conn(), &ws.id)?;
+            }
+            let active_doc_count: i64 = self.storage.conn().query_row(
+                "SELECT COUNT(*) FROM docs WHERE workspace_id = ?1 AND is_trashed = 0",
+                [&ws.id],
+                |r| r.get(0),
+            ).map_err(la_storage::StorageError::from)?;
+            if active_doc_count > 0 && self.storage.count_ai_vectors(&ws.id)? == 0 {
+                la_search::reindex_workspace_vectors(self.storage.conn(), &ws.id)?;
             }
         }
         Ok(())

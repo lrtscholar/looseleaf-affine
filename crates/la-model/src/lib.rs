@@ -5,6 +5,7 @@
 //! shared by `la-crdt`, `la-storage`, `la-search`, `la-query`, `la-canvas`, `la-io`, `la-engine`,
 //! `la-server`, `src-tauri`, and `apps/web`.
 
+pub mod ai;
 pub mod block;
 pub mod canvas;
 pub mod database;
@@ -13,6 +14,12 @@ pub mod organize;
 pub mod rpc;
 pub mod workspace;
 
+pub use ai::{
+    AgentActionHint, AgentChangeItem, AgentExecutionResult, AgentExecutionStatus, AiConfig,
+    AiFeedbackEvent, AiProviderKind, AiStatus, DatabaseVerificationResult, DetectedProvider,
+    FeedbackRating, FollowUpChip, HardwareProfile, HybridHit, LOCAL_EMBED_DIMS, MarginReviewResult,
+    RagAnswer, RagCitation, ReindexStats, VerificationSeverity, VerificationWarning,
+};
 pub use block::{
     Block, BlockId, BlockKind, CodePreviewMode, EmbedDocStyle, RichTextSpan, TextAlign, TextMarks,
     WebEmbedProvider,

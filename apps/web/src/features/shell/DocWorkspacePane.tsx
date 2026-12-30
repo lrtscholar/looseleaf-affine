@@ -43,6 +43,7 @@ export function DocSurface({
     setDocMode,
     presentationRequest,
     scrollToBlockRef,
+    setAiCopilotOpen,
   } = useWorkspace()
 
   const bundle = docBundles[docId]
@@ -195,6 +196,7 @@ export function DocSurface({
         canRedo={bundle.canRedo}
         renderDatabase={renderDatabaseBlock}
         onScrollToBlockRef={isPrimary ? scrollToBlockRef : undefined}
+        onOpenAiCopilot={() => setAiCopilotOpen(true)}
       />
     </div>
   )

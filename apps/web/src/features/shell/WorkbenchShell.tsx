@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Desk } from "@/components/ui/desk"
 import { Icon } from "@/components/ui/icon"
 import { Paper } from "@/components/ui/paper"
+import { AiCopilotDrawer } from "@/features/ai"
 import { ImportExportDialog, QuickSearchPalette } from "@/features/command"
 import { CenterPeekModal } from "@/features/shell/CenterPeekModal"
 import { DocWorkspacePane } from "@/features/shell/DocWorkspacePane"
@@ -164,8 +165,9 @@ export function WorkbenchShell(): React.JSX.Element {
         <MobileBottomNav />
       </div>
 
-      {/* Right Inspector Drawer */}
+      {/* Right Inspector & AI Copilot Drawers */}
       <RightInspectorDrawer />
+      <AiCopilotDrawer />
 
       {/* Global Overlays & Modals */}
       <CenterPeekModal />

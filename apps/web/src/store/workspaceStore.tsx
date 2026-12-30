@@ -71,7 +71,7 @@ export interface DocBundleEntry {
 }
 
 export type InspectorTab = "info" | "outline" | "frames" | "links" | "comments"
-export type SettingsTab = "appearance" | "editor" | "templates" | "workspace" | "shortcuts"
+export type SettingsTab = "appearance" | "editor" | "templates" | "workspace" | "shortcuts" | "ai"
 
 export interface OpenDocOptions {
   mode?: DocMode
@@ -174,6 +174,9 @@ export interface WorkspaceContextValue {
   setInspectorOpen: React.Dispatch<React.SetStateAction<boolean>>
   inspectorTab: InspectorTab
   setInspectorTab: React.Dispatch<React.SetStateAction<InspectorTab>>
+  aiCopilotOpen: boolean
+  setAiCopilotOpen: React.Dispatch<React.SetStateAction<boolean>>
+  toggleAiCopilot: () => void
   quickSearchOpen: boolean
   setQuickSearchOpen: React.Dispatch<React.SetStateAction<boolean>>
   settingsOpen: boolean
@@ -329,6 +332,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }): 
   const [mobileDrawerOpen, setMobileDrawerOpen] = React.useState<boolean>(false)
   const [inspectorOpen, setInspectorOpen] = React.useState<boolean>(false)
   const [inspectorTab, setInspectorTab] = React.useState<InspectorTab>("info")
+  const [aiCopilotOpen, setAiCopilotOpen] = React.useState<boolean>(false)
+  const toggleAiCopilot = React.useCallback(() => setAiCopilotOpen((v) => !v), [])
   const [quickSearchOpen, setQuickSearchOpen] = React.useState<boolean>(false)
   const [settingsOpen, setSettingsOpen] = React.useState<boolean>(false)
   const [settingsInitialTab, setSettingsInitialTab] = React.useState<SettingsTab>("appearance")
@@ -2028,6 +2033,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }): 
         return
       }
 
+      if (mod && key === "j") {
+        e.preventDefault()
+        setAiCopilotOpen((v) => !v)
+        return
+      }
+
       if (mod && key === "n" && !e.shiftKey) {
         e.preventDefault()
         void triggerNewDoc()
@@ -2169,6 +2180,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }): 
       setInspectorOpen,
       inspectorTab,
       setInspectorTab,
+      aiCopilotOpen,
+      setAiCopilotOpen,
+      toggleAiCopilot,
       quickSearchOpen,
       setQuickSearchOpen,
       settingsOpen,
@@ -2280,6 +2294,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }): 
       mobileDrawerOpen,
       inspectorOpen,
       inspectorTab,
+      aiCopilotOpen,
+      toggleAiCopilot,
       quickSearchOpen,
       settingsOpen,
       settingsInitialTab,

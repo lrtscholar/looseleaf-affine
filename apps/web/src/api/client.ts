@@ -1,9 +1,22 @@
 import { invoke } from "@tauri-apps/api/core"
 import type {
+  AgentActionHint,
+  AgentExecutionResult,
+  AiConfig,
+  AiFeedbackEvent,
+  AiFeedbackRating,
+  AiStatus,
   BlobData,
   BlobMeta,
+  DatabaseId,
+  DatabaseVerificationResult,
+  DetectedProvider,
+  DocId,
   ErrorCode,
   HealthInfo,
+  MarginReviewResult,
+  RagAnswer,
+  ReindexStats,
   RpcData,
   RpcDataByKind,
   RpcDataKind,
@@ -192,4 +205,99 @@ function uint8ToBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
   }
   return btoa(binary)
+}
+
+/**
+ * Typed convenience helpers for the 10 Phase 2 Local AI / RAG / Agent RPC operations.
+ */
+export const aiRpc = {
+  async getAiStatus(workspaceId: WorkspaceId): Promise<AiStatus> {
+    const res = await rpcExpect({ op: "getAiStatus", params: { workspaceId } }, "aiStatus")
+    return res.value
+  },
+
+  async updateAiConfig(workspaceId: WorkspaceId, config: AiConfig): Promise<AiConfig> {
+    const res = await rpcExpect(
+      { op: "updateAiConfig", params: { workspaceId, config } },
+      "aiConfig",
+    )
+    return res.value
+  },
+
+  async discoverLocalProviders(): Promise<DetectedProvider[]> {
+    const res = await rpcExpect(
+      { op: "discoverLocalProviders", params: {} },
+      "detectedProviders",
+    )
+    return res.value
+  },
+
+  async reindexEmbeddings(workspaceId: WorkspaceId): Promise<ReindexStats> {
+    const res = await rpcExpect(
+      { op: "reindexEmbeddings", params: { workspaceId } },
+      "reindexStats",
+    )
+    return res.value
+  },
+
+  async hybridRagQuery(params: {
+    workspaceId: WorkspaceId
+    query: string
+    scopeDocId?: DocId | null
+    limit?: number | null
+  }): Promise<RagAnswer> {
+    const res = await rpcExpect({ op: "hybridRagQuery", params }, "ragAnswer")
+    return res.value
+  },
+
+  async runAgentAction(params: {
+    workspaceId: WorkspaceId
+    docId?: DocId | null
+    prompt: string
+    actionHint?: AgentActionHint | null
+    confirmed?: boolean
+  }): Promise<AgentExecutionResult> {
+    const res = await rpcExpect({ op: "runAgentAction", params }, "agentExecutionResult")
+    return res.value
+  },
+
+  async runMarginReview(workspaceId: WorkspaceId, docId: DocId): Promise<MarginReviewResult> {
+    const res = await rpcExpect(
+      { op: "runMarginReview", params: { workspaceId, docId } },
+      "marginReviewResult",
+    )
+    return res.value
+  },
+
+  async verifyDatabase(
+    workspaceId: WorkspaceId,
+    databaseId: DatabaseId,
+  ): Promise<DatabaseVerificationResult> {
+    const res = await rpcExpect(
+      { op: "verifyDatabase", params: { workspaceId, databaseId } },
+      "databaseVerificationResult",
+    )
+    return res.value
+  },
+
+  async submitAiFeedback(params: {
+    workspaceId: WorkspaceId
+    interactionId: string
+    rating: AiFeedbackRating
+    reasonTag?: string | null
+    note?: string | null
+    prompt: string
+    outputSummary: string
+  }): Promise<AiFeedbackEvent> {
+    const res = await rpcExpect({ op: "submitAiFeedback", params }, "aiFeedbackEvent")
+    return res.value
+  },
+
+  async listAiFeedback(workspaceId: WorkspaceId, limit?: number | null): Promise<AiFeedbackEvent[]> {
+    const res = await rpcExpect(
+      { op: "listAiFeedback", params: { workspaceId, limit } },
+      "aiFeedbackList",
+    )
+    return res.value
+  },
 }

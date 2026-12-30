@@ -1731,3 +1731,210 @@ fn all_rpc_requests_and_responses_roundtrip() {
     assert_ne!(id_a, id_b);
     assert_eq!(id_a.len(), 36);
 }
+
+#[test]
+fn ai_rpc_roundtrip_and_camel_case() {
+    let now = fixed_time();
+    let cfg = AiConfig {
+        provider_kind: AiProviderKind::Auto,
+        endpoint_url: "http://127.0.0.1:11434".into(),
+        model_name: "gemma4:e4b".into(),
+        embed_model_name: "embeddinggemma2".into(),
+        temperature: 0.25,
+        max_rag_chunks: 6,
+        enable_link_graph_boost: true,
+        enable_feedback_memory: true,
+    };
+    let provider = DetectedProvider {
+        id: "ollama".into(),
+        name: "Ollama".into(),
+        kind: AiProviderKind::OpenaiCompat,
+        endpoint_url: "http://127.0.0.1:11434".into(),
+        available: true,
+        models: vec!["gemma4:e4b".into()],
+        latency_ms: Some(12),
+    };
+    let hw = HardwareProfile {
+        os: "linux".into(),
+        arch: "x86_64".into(),
+        cpu_cores: 8,
+        total_ram_gb: 32.0,
+        recommended_tier: "pro".into(),
+        recommended_llm: "Qwen3.5-35B-A3B".into(),
+        recommended_embedder: "Qwen3-Embedding-4B".into(),
+        recommended_reranker: "Qwen3-Reranker-4B".into(),
+    };
+    let hit = HybridHit {
+        chunk_id: "doc-1:blk:b-1".into(),
+        doc_id: "doc-1".into(),
+        doc_title: "Architecture".into(),
+        block_id: Some("b-1".into()),
+        source_kind: "block".into(),
+        snippet: "CRDT local merge".into(),
+        fts_rank: Some(1),
+        vec_score: Some(0.84),
+        graph_boost: Some(0.08),
+        rrf_score: 0.032,
+        rerank_score: 0.91,
+    };
+    let fb = AiFeedbackEvent {
+        id: "fb-1".into(),
+        workspace_id: "ws-1".into(),
+        interaction_id: "ix-1".into(),
+        rating: FeedbackRating::Up,
+        reason_tag: Some("accurate".into()),
+        note: Some("Great citations".into()),
+        prompt: "How does sync work?".into(),
+        output_summary: "Explained Lamport CRDT ops [1].".into(),
+        created_at: now,
+    };
+
+    let requests = vec![
+        RpcRequest::GetAiStatus {
+            workspace_id: "ws-1".into(),
+        },
+        RpcRequest::UpdateAiConfig {
+            workspace_id: "ws-1".into(),
+            config: Box::new(cfg.clone()),
+        },
+        RpcRequest::DiscoverLocalProviders {},
+        RpcRequest::ReindexEmbeddings {
+            workspace_id: "ws-1".into(),
+        },
+        RpcRequest::HybridRagQuery {
+            workspace_id: "ws-1".into(),
+            query: "CRDT merge".into(),
+            scope_doc_id: Some("doc-1".into()),
+            limit: Some(5),
+        },
+        RpcRequest::RunAgentAction {
+            workspace_id: "ws-1".into(),
+            doc_id: Some("doc-1".into()),
+            prompt: "Convert outline to mindmap".into(),
+            action_hint: Some(AgentActionHint::OutlineToMindmap),
+            confirmed: Some(false),
+        },
+        RpcRequest::RunMarginReview {
+            workspace_id: "ws-1".into(),
+            doc_id: "doc-1".into(),
+        },
+        RpcRequest::VerifyDatabase {
+            workspace_id: "ws-1".into(),
+            database_id: "db-1".into(),
+        },
+        RpcRequest::SubmitAiFeedback {
+            workspace_id: "ws-1".into(),
+            interaction_id: "ix-1".into(),
+            rating: FeedbackRating::Down,
+            reason_tag: Some("missing_source".into()),
+            note: None,
+            prompt: "p".into(),
+            output_summary: "o".into(),
+        },
+        RpcRequest::ListAiFeedback {
+            workspace_id: "ws-1".into(),
+            limit: Some(20),
+        },
+    ];
+
+    for (idx, req) in requests.iter().enumerate() {
+        let val = assert_roundtrip(req);
+        assert_camel_case_keys(&val, &format!("aiRequest[{idx}]"));
+    }
+
+    // Verify exact wire form for discoverLocalProviders {}
+    let disc: RpcRequest =
+        serde_json::from_value(json!({ "op": "discoverLocalProviders", "params": {} }))
+            .expect("deserialize discoverLocalProviders {}");
+    assert_eq!(disc, RpcRequest::DiscoverLocalProviders {});
+
+    let responses = vec![
+        RpcResponse::ok(RpcData::AiStatus(Box::new(AiStatus {
+            hardware_profile: hw,
+            providers: vec![provider.clone()],
+            active_config: cfg.clone(),
+            indexed_chunks: 12,
+            indexed_vectors: 12,
+            feedback_count: 1,
+            mcp_command: "la-mcp --data-dir ./.la-data".into(),
+        }))),
+        RpcResponse::ok(RpcData::AiConfig(Box::new(cfg))),
+        RpcResponse::ok(RpcData::DetectedProviders(vec![provider])),
+        RpcResponse::ok(RpcData::ReindexStats(ReindexStats {
+            docs_indexed: 3,
+            chunks_indexed: 18,
+            vectors_stored: 18,
+            dims: LOCAL_EMBED_DIMS,
+        })),
+        RpcResponse::ok(RpcData::RagAnswer(Box::new(RagAnswer {
+            interaction_id: "ix-1".into(),
+            answer_markdown: "Uses Lamport CRDT [1].".into(),
+            citations: vec![RagCitation {
+                index: 1,
+                doc_id: "doc-1".into(),
+                doc_title: "Architecture".into(),
+                block_id: Some("b-1".into()),
+                snippet: "CRDT local merge".into(),
+                score: 0.91,
+                source_kind: "block".into(),
+            }],
+            retrieval_hits: vec![hit],
+            provider_used: "builtin".into(),
+            model_used: "looseleaf-deterministic-v1".into(),
+            latency_ms: 4,
+            grounded: true,
+        }))),
+        RpcResponse::ok(RpcData::AgentExecutionResult(Box::new(
+            AgentExecutionResult {
+                interaction_id: "ix-2".into(),
+                status: AgentExecutionStatus::NeedsConfirmation,
+                summary: "Needs confirmation".into(),
+                confirmation_reason: Some("Bulk delete requested".into()),
+                planned_actions: vec!["Delete all blocks".into()],
+                changes: vec![AgentChangeItem {
+                    kind: "mindmap".into(),
+                    target_id: "el-1".into(),
+                    doc_id: Some("doc-1".into()),
+                    label: "Created mindmap".into(),
+                    detail: "5 nodes".into(),
+                }],
+                verification_warnings: vec![VerificationWarning {
+                    id: "w-1".into(),
+                    severity: VerificationSeverity::Warning,
+                    target_id: "r-1".into(),
+                    field: Some("Progress".into()),
+                    message: "Out of bounds".into(),
+                    suggested_fix: Some("Clamp to 0..100".into()),
+                }],
+                follow_up_chips: vec![FollowUpChip {
+                    label: "Run margin review".into(),
+                    prompt: "Review this doc".into(),
+                    action_hint: AgentActionHint::MarginReview,
+                }],
+                undo_doc_ids: vec!["doc-1".into()],
+                provider_used: "builtin".into(),
+                latency_ms: 7,
+            },
+        ))),
+        RpcResponse::ok(RpcData::MarginReviewResult(Box::new(MarginReviewResult {
+            interaction_id: "ix-3".into(),
+            comments_created: Vec::new(),
+            warnings: Vec::new(),
+            summary: "Clean".into(),
+        }))),
+        RpcResponse::ok(RpcData::DatabaseVerificationResult(
+            DatabaseVerificationResult {
+                checked_rows: 4,
+                warnings: Vec::new(),
+                summary: "OK".into(),
+            },
+        )),
+        RpcResponse::ok(RpcData::AiFeedbackEvent(fb.clone())),
+        RpcResponse::ok(RpcData::AiFeedbackList(vec![fb])),
+    ];
+
+    for (idx, resp) in responses.iter().enumerate() {
+        let val = assert_roundtrip(resp);
+        assert_camel_case_keys(&val, &format!("aiResponse[{idx}]"));
+    }
+}

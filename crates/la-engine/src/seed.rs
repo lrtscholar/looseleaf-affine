@@ -1534,6 +1534,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
     // 11. Build SQLite FTS5 Full-Text & Bidirectional Link Graph Index
     // -------------------------------------------------------------------------
     la_search::reindex_workspace(inner.storage.conn(), &ws_id)?;
+    la_search::reindex_workspace_vectors(inner.storage.conn(), &ws_id)?;
 
     Ok(workspace)
 }

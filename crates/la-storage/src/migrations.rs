@@ -180,10 +180,52 @@ pub const MIGRATIONS: &[Migration] = &[Migration {
 
         CREATE INDEX idx_blobs_hash ON blobs(hash);
     "#,
+},
+Migration {
+    version: 2,
+    name: "v2_local_ai_and_feedback",
+    sql: r#"
+        CREATE TABLE ai_vectors (
+            chunk_id TEXT PRIMARY KEY,
+            workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+            doc_id TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE,
+            block_id TEXT,
+            source_kind TEXT NOT NULL,
+            text TEXT NOT NULL,
+            vec_int8 BLOB NOT NULL,
+            vec_scale REAL NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX idx_ai_vectors_workspace ON ai_vectors(workspace_id);
+        CREATE INDEX idx_ai_vectors_doc ON ai_vectors(doc_id);
+
+        CREATE TABLE ai_config (
+            workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+            config_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE ai_feedback (
+            id TEXT PRIMARY KEY,
+            workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+            interaction_id TEXT NOT NULL,
+            rating TEXT NOT NULL,
+            reason_tag TEXT,
+            note TEXT,
+            prompt TEXT NOT NULL,
+            output_summary TEXT NOT NULL,
+            vec_int8 BLOB NOT NULL,
+            vec_scale REAL NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX idx_ai_feedback_workspace ON ai_feedback(workspace_id, created_at DESC);
+    "#,
 }];
 
 /// Highest schema version defined by [`MIGRATIONS`].
-pub const LATEST_SCHEMA_VERSION: i64 = 1;
+pub const LATEST_SCHEMA_VERSION: i64 = 2;
 
 /// Apply all pending versioned migrations atomically.
 pub fn run_migrations(conn: &mut Connection) -> Result<()> {

@@ -5,6 +5,11 @@ use std::collections::{BTreeMap, HashMap};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::ai::{
+    AgentActionHint, AgentExecutionResult, AiConfig, AiFeedbackEvent, AiStatus,
+    DatabaseVerificationResult, DetectedProvider, FeedbackRating, MarginReviewResult, RagAnswer,
+    ReindexStats,
+};
 use crate::block::{Block, BlockId, BlockKind, RichTextSpan};
 use crate::canvas::{CanvasAlignment, EdgelessElement, ElementId, Viewport, ZOrderAction};
 use crate::database::{
@@ -596,6 +601,63 @@ pub enum RpcRequest {
         #[serde(default)]
         workspace_name: Option<String>,
     },
+
+    // -------------------------------------------------------------------------
+    // Local AI, Hybrid GraphRAG, Agent, Verification & Feedback
+    // -------------------------------------------------------------------------
+    GetAiStatus {
+        workspace_id: WorkspaceId,
+    },
+    UpdateAiConfig {
+        workspace_id: WorkspaceId,
+        config: Box<AiConfig>,
+    },
+    DiscoverLocalProviders {},
+    ReindexEmbeddings {
+        workspace_id: WorkspaceId,
+    },
+    HybridRagQuery {
+        workspace_id: WorkspaceId,
+        query: String,
+        #[serde(default)]
+        scope_doc_id: Option<DocId>,
+        #[serde(default)]
+        limit: Option<usize>,
+    },
+    RunAgentAction {
+        workspace_id: WorkspaceId,
+        #[serde(default)]
+        doc_id: Option<DocId>,
+        prompt: String,
+        #[serde(default)]
+        action_hint: Option<AgentActionHint>,
+        #[serde(default)]
+        confirmed: Option<bool>,
+    },
+    RunMarginReview {
+        workspace_id: WorkspaceId,
+        doc_id: DocId,
+    },
+    VerifyDatabase {
+        workspace_id: WorkspaceId,
+        database_id: DatabaseId,
+    },
+    SubmitAiFeedback {
+        workspace_id: WorkspaceId,
+        interaction_id: String,
+        rating: FeedbackRating,
+        #[serde(default)]
+        reason_tag: Option<String>,
+        #[serde(default)]
+        note: Option<String>,
+        prompt: String,
+        output_summary: String,
+    },
+    ListAiFeedback {
+        workspace_id: WorkspaceId,
+        #[serde(default)]
+        limit: Option<usize>,
+    },
 }
 
 /// Discriminated success payload inside [`RpcResponse::Ok`].
@@ -642,6 +704,16 @@ pub enum RpcData {
     ExportedWorkspaceZip(ExportedWorkspaceZip),
     ImportedWorkspace(Box<ImportedWorkspaceResult>),
     Count(usize),
+    AiStatus(Box<AiStatus>),
+    AiConfig(Box<AiConfig>),
+    DetectedProviders(Vec<DetectedProvider>),
+    ReindexStats(ReindexStats),
+    RagAnswer(Box<RagAnswer>),
+    AgentExecutionResult(Box<AgentExecutionResult>),
+    MarginReviewResult(Box<MarginReviewResult>),
+    DatabaseVerificationResult(DatabaseVerificationResult),
+    AiFeedbackEvent(AiFeedbackEvent),
+    AiFeedbackList(Vec<AiFeedbackEvent>),
 }
 
 /// Standard JSON envelope returned by `la-engine`, `POST /api/rpc`, and Tauri `la_rpc`.

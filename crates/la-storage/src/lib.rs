@@ -1,5 +1,6 @@
 //! Local SQLite persistence and content-addressed SHA-256 blob storage.
 
+pub mod ai;
 pub mod blobs;
 pub mod entities;
 pub mod error;
@@ -19,6 +20,13 @@ use la_model::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
+pub use ai::{
+    AiFeedbackVectorRow, AiVectorRow, count_ai_feedback_on_conn, count_ai_vectors_on_conn,
+    delete_doc_ai_vectors_on_conn, delete_workspace_ai_vectors_on_conn, get_ai_config_on_conn,
+    insert_ai_feedback_on_conn, list_ai_feedback_on_conn, list_ai_feedback_with_vectors_on_conn,
+    list_ai_vectors_on_conn, table_exists_on_conn, upsert_ai_config_on_conn,
+    upsert_ai_vector_on_conn,
+};
 pub use blobs::{sha256_hex, validate_hash};
 pub use entities::{
     DocBundle, DocListFilter, OpLogEntry, list_doc_bundles_from_conn, list_docs_from_conn,

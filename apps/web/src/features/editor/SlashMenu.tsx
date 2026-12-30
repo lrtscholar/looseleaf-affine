@@ -344,6 +344,16 @@ export const SLASH_COMMANDS: readonly SlashCommandItem[] = [
 
   // Date & Actions
   {
+    id: "ai-copilot",
+    title: "Ask Looseleaf AI",
+    description: "Open local Copilot for citation RAG & undoable actions",
+    category: "Date & Actions",
+    icon: "sparkles",
+    keywords: ["ai", "copilot", "rag", "ask", "agent", "summarize", "local"],
+    shortcut: "⌘J",
+    action: "open-ai-copilot",
+  },
+  {
     id: "date-today",
     title: "Today's Date",
     description: "Insert today's ISO date chip",

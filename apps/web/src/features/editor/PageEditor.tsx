@@ -117,6 +117,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
     noteContainerBlockId,
     renderDatabase,
     onScrollToBlockRef,
+    onOpenAiCopilot,
   } = props
 
   // Local optimistic document state synchronized with incoming props
@@ -1167,6 +1168,11 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
 
       // Action-based slash commands
       if (item.action) {
+        if (item.action === "open-ai-copilot") {
+          handleUpdateBlock(block.id, { content: cleanedSpans }, true)
+          onOpenAiCopilot?.()
+          return
+        }
         if (item.action === "delete-block") {
           await handleDeleteBlock(block.id)
           return
@@ -1361,6 +1367,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
       insertBlockRpc,
       onCreateLinkedDoc,
       onDocMutated,
+      onOpenAiCopilot,
       slashTrigger,
       workspaceId,
     ],

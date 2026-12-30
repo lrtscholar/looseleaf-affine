@@ -48,6 +48,7 @@ export interface PageEditorProps {
   noteContainerBlockId?: string
   renderDatabase?: (props: DatabaseBlockProps) => React.ReactNode
   onScrollToBlockRef?: React.MutableRefObject<((blockId: string) => void) | null>
+  onOpenAiCopilot?: () => void
 }
 
 export type SlashCategory =
@@ -80,6 +81,7 @@ export interface SlashCommandItem {
     | "duplicate-block"
     | "delete-block"
     | "split-note"
+    | "open-ai-copilot"
 }
 
 export interface TextSelectionState {

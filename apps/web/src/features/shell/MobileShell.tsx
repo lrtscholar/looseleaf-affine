@@ -16,6 +16,8 @@ export function MobileTopBar(): React.JSX.Element {
     setDocMode,
     inspectorOpen,
     setInspectorOpen,
+    aiCopilotOpen,
+    toggleAiCopilot,
   } = useWorkspace()
 
   return (
@@ -72,18 +74,32 @@ export function MobileTopBar(): React.JSX.Element {
         </span>
       )}
 
-      <button
-        type="button"
-        onClick={() => setInspectorOpen((v) => !v)}
-        aria-label="Toggle document inspector"
-        data-testid="mobile-inspector-btn"
-        className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded",
-          inspectorOpen ? "ll-swipe text-ink" : "text-ink hover:bg-paper-shade",
-        )}
-      >
-        <Icon name="info" size={20} />
-      </button>
+      <div className="flex shrink-0 items-center">
+        <button
+          type="button"
+          onClick={toggleAiCopilot}
+          aria-label="Toggle AI Copilot"
+          data-testid="mobile-ai-btn"
+          className={cn(
+            "flex size-10 shrink-0 items-center justify-center rounded",
+            aiCopilotOpen ? "bg-sticky-blue/75 text-ink-you" : "text-ink-you hover:bg-paper-shade",
+          )}
+        >
+          <Icon name="sparkles" size={18} />
+        </button>
+        <button
+          type="button"
+          onClick={() => setInspectorOpen((v) => !v)}
+          aria-label="Toggle document inspector"
+          data-testid="mobile-inspector-btn"
+          className={cn(
+            "flex size-10 shrink-0 items-center justify-center rounded",
+            inspectorOpen ? "ll-swipe text-ink" : "text-ink hover:bg-paper-shade",
+          )}
+        >
+          <Icon name="info" size={20} />
+        </button>
+      </div>
     </header>
   )
 }

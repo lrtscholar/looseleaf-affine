@@ -8,8 +8,10 @@ members = [
     "crates/la-query",
     "crates/la-canvas",
     "crates/la-io",
+    "crates/la-ai",
     "crates/la-engine",
     "crates/la-server",
+    "crates/la-mcp",
 ]
 exclude = ["src-tauri"]
 
@@ -50,8 +52,10 @@ la-search = { path = "crates/la-search" }
 la-query = { path = "crates/la-query" }
 la-canvas = { path = "crates/la-canvas" }
 la-io = { path = "crates/la-io" }
+la-ai = { path = "crates/la-ai" }
 la-engine = { path = "crates/la-engine" }
 la-server = { path = "crates/la-server" }
+la-mcp = { path = "crates/la-mcp" }
 
 [workspace.lints.cargo]
 unused_workspace_dependencies = "allow"

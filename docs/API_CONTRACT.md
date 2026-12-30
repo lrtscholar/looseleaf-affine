@@ -657,6 +657,16 @@ export type RpcResponse =
 | `exportedWorkspaceZip` | `ExportedWorkspaceZip` (`{ filename, sizeBytes, archiveBase64 }`) |
 | `importedWorkspace` | `ImportedWorkspaceResult` (`{ workspace, docCount, databaseCount, blobCount, warnings }`) |
 | `count` | `number` |
+| `aiStatus` | `AiStatus` |
+| `aiConfig` | `AiConfig` |
+| `detectedProviders` | `DetectedProvider[]` |
+| `reindexStats` | `ReindexStats` |
+| `ragAnswer` | `RagAnswer` |
+| `agentExecutionResult` | `AgentExecutionResult` |
+| `marginReviewResult` | `MarginReviewResult` |
+| `databaseVerificationResult` | `DatabaseVerificationResult` |
+| `aiFeedbackEvent` | `AiFeedbackEvent` |
+| `aiFeedbackList` | `AiFeedbackEvent[]` |
 
 ### 4.3 `RpcRequest` Operations (`{ "op": "...", "params"?: { ... } }`)
 
@@ -745,6 +755,39 @@ export type RpcResponse =
 | `importDoc` | `{ workspaceId, format, filename, content, folderId? }` (`format`: `'markdown' \| 'html' \| 'json'`) | `importedDoc` |
 | `exportWorkspaceZip` | `{ workspaceId }` | `exportedWorkspaceZip` |
 | `importWorkspaceZip` | `{ archiveBase64, workspaceName? }` | `importedWorkspace` |
+| `getAiStatus` | `{ workspaceId }` | `aiStatus` |
+| `updateAiConfig` | `{ workspaceId, config }` | `aiConfig` |
+| `discoverLocalProviders` | `{}` | `detectedProviders` |
+| `reindexEmbeddings` | `{ workspaceId }` | `reindexStats` |
+| `hybridRagQuery` | `{ workspaceId, query, scopeDocId?, limit? }` | `ragAnswer` |
+| `runAgentAction` | `{ workspaceId, docId?, prompt, actionHint?, confirmed? }` | `agentExecutionResult` |
+| `runMarginReview` | `{ workspaceId, docId }` | `marginReviewResult` |
+| `verifyDatabase` | `{ workspaceId, databaseId }` | `databaseVerificationResult` |
+| `submitAiFeedback` | `{ workspaceId, interactionId, rating, reasonTag?, note?, prompt, outputSummary }` | `aiFeedbackEvent` |
+| `listAiFeedback` | `{ workspaceId, limit? }` | `aiFeedbackList` |
+
+### 4.4 Local AI, Hybrid GraphRAG, Agent & Feedback Types (`ai.rs`)
+
+- `AiProviderKind`: `'auto' | 'localBuiltin' | 'openaiCompat'`
+- `AiConfig`: `{ providerKind, endpointUrl, modelName, embedModelName, temperature, maxRagChunks, enableLinkGraphBoost, enableFeedbackMemory }`
+- `HardwareProfile`: `{ os, arch, cpuCores, totalRamGb, recommendedTier, recommendedLlm, recommendedEmbedder, recommendedReranker }`
+- `DetectedProvider`: `{ id, name, kind, endpointUrl, available, models, latencyMs? }`
+- `AiStatus`: `{ hardwareProfile, providers, activeConfig, indexedChunks, indexedVectors, feedbackCount, mcpCommand }`
+- `ReindexStats`: `{ docsIndexed, chunksIndexed, vectorsStored, dims }` (`dims = 256`)
+- `HybridHit`: `{ chunkId, docId, docTitle, blockId?, sourceKind, snippet, ftsRank?, vecScore?, graphBoost?, rrfScore, rerankScore }`
+- `RagCitation`: `{ index, docId, docTitle, blockId?, snippet, score, sourceKind }`
+- `RagAnswer`: `{ interactionId, answerMarkdown, citations, retrievalHits, providerUsed, modelUsed, latencyMs, grounded }`
+- `AgentActionHint`: `'auto' | 'outlineToMindmap' | 'outlineToSlides' | 'stickiesToKanban' | 'stickiesToFrames' | 'nlToCollection' | 'autoTagAndLink' | 'verifyDatabase' | 'marginReview'`
+- `AgentExecutionStatus`: `'executed' | 'needsConfirmation'`
+- `AgentChangeItem`: `{ kind, targetId, docId?, label, detail }`
+- `FollowUpChip`: `{ label, prompt, actionHint }`
+- `VerificationSeverity`: `'info' | 'warning' | 'error'`
+- `VerificationWarning`: `{ id, severity, targetId, field?, message, suggestedFix? }`
+- `AgentExecutionResult`: `{ interactionId, status, summary, confirmationReason?, plannedActions, changes, verificationWarnings, followUpChips, undoDocIds, providerUsed, latencyMs }`
+- `MarginReviewResult`: `{ interactionId, commentsCreated, warnings, summary }`
+- `DatabaseVerificationResult`: `{ checkedRows, warnings, summary }`
+- `FeedbackRating`: `'up' | 'down'`
+- `AiFeedbackEvent`: `{ id, workspaceId, interactionId, rating, reasonTag?, note?, prompt, outputSummary, createdAt }`
 
 ---
 

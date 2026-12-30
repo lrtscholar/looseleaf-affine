@@ -309,6 +309,7 @@ fn remove_doc_inner(conn: &Connection, doc_id: &str) -> Result<()> {
         "DELETE FROM search_links WHERE source_doc_id = ?1",
         params![doc_id],
     )?;
+    la_storage::delete_doc_ai_vectors_on_conn(conn, doc_id)?;
     Ok(())
 }
 

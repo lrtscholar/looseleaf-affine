@@ -1,5 +1,6 @@
-//! Exhaustive RPC dispatcher routing all 83 [`la_model::RpcRequest`] operations.
+//! Exhaustive RPC dispatcher routing all 93 [`la_model::RpcRequest`] operations.
 
+pub(crate) mod ai;
 pub(crate) mod blocks;
 pub(crate) mod canvas;
 pub(crate) mod database;
@@ -456,5 +457,59 @@ pub(crate) fn dispatch_inner(inner: &mut EngineInner, req: RpcRequest) -> Engine
             archive_base64,
             workspace_name,
         } => io::import_workspace_zip(inner, &archive_base64, workspace_name),
+
+        // Local AI, Hybrid GraphRAG, Agent, Verification & Feedback (10)
+        RpcRequest::GetAiStatus { workspace_id } => ai::get_ai_status(inner, &workspace_id),
+        RpcRequest::UpdateAiConfig {
+            workspace_id,
+            config,
+        } => ai::update_ai_config(inner, &workspace_id, *config),
+        RpcRequest::DiscoverLocalProviders {} => ai::discover_local_providers(),
+        RpcRequest::ReindexEmbeddings { workspace_id } => {
+            ai::reindex_embeddings(inner, &workspace_id)
+        }
+        RpcRequest::HybridRagQuery {
+            workspace_id,
+            query,
+            scope_doc_id,
+            limit,
+        } => ai::hybrid_rag_query(inner, &workspace_id, query, scope_doc_id, limit),
+        RpcRequest::RunAgentAction {
+            workspace_id,
+            doc_id,
+            prompt,
+            action_hint,
+            confirmed,
+        } => ai::run_agent_action(inner, &workspace_id, doc_id, prompt, action_hint, confirmed),
+        RpcRequest::RunMarginReview {
+            workspace_id,
+            doc_id,
+        } => ai::run_margin_review(inner, &workspace_id, &doc_id),
+        RpcRequest::VerifyDatabase {
+            workspace_id,
+            database_id,
+        } => ai::verify_database(inner, &workspace_id, &database_id),
+        RpcRequest::SubmitAiFeedback {
+            workspace_id,
+            interaction_id,
+            rating,
+            reason_tag,
+            note,
+            prompt,
+            output_summary,
+        } => ai::submit_ai_feedback(
+            inner,
+            &workspace_id,
+            interaction_id,
+            rating,
+            reason_tag,
+            note,
+            prompt,
+            output_summary,
+        ),
+        RpcRequest::ListAiFeedback {
+            workspace_id,
+            limit,
+        } => ai::list_ai_feedback(inner, &workspace_id, limit),
     }
 }
