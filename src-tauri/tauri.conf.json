@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Looseleaf AFFiNE",
+  "version": "0.1.0",
+  "identifier": "com.looseleaf.affine",
+  "build": {
+    "beforeDevCommand": "npm --prefix ../apps/web run dev",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeBuildCommand": "npm --prefix ../apps/web run build",
+    "frontendDist": "../apps/web/dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Looseleaf AFFiNE",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 380,
+        "minHeight": 600,
+        "resizable": true,
+        "titleBarStyle": "Visible"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "Local-first tactile knowledge workspace uniting documents, whiteboards, and databases",
+    "longDescription": "Looseleaf AFFiNE is a 100% local-first dual-mode knowledge workspace combining structured Page documents, an infinite Edgeless whiteboard, and multi-view databases styled with tactile Looseleaf stationery.",
+    "copyright": "Copyright (c) 2026 Looseleaf AFFiNE Contributors",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "linux": {
+      "deb": {
+        "depends": []
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    },
+    "android": {
+      "minSdkVersion": 24
+    },
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    }
+  }
+}
