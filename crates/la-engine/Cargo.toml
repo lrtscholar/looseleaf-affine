@@ -1,0 +1,19 @@
+[package]
+name = "la-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+la-model.workspace = true
+la-crdt.workspace = true
+la-storage.workspace = true
+la-search.workspace = true
+la-query.workspace = true
+la-canvas.workspace = true
+la-io.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

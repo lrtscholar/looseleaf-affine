@@ -1,0 +1,57 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/la-model",
+    "crates/la-crdt",
+    "crates/la-storage",
+    "crates/la-search",
+    "crates/la-query",
+    "crates/la-canvas",
+    "crates/la-io",
+    "crates/la-engine",
+    "crates/la-server",
+]
+exclude = ["src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Looseleaf AFFiNE Contributors"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+thiserror = "2"
+anyhow = "1"
+rusqlite = { version = "0.32", features = ["bundled", "chrono", "serde_json"] }
+sha2 = "0.10"
+hex = "0.4"
+pulldown-cmark = "0.12"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["fs", "cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+parking_lot = "0.12"
+tempfile = "3"
+base64 = "0.22"
+url = "2"
+regex = "1"
+
+# Internal workspace crates
+la-model = { path = "crates/la-model" }
+la-crdt = { path = "crates/la-crdt" }
+la-storage = { path = "crates/la-storage" }
+la-search = { path = "crates/la-search" }
+la-query = { path = "crates/la-query" }
+la-canvas = { path = "crates/la-canvas" }
+la-io = { path = "crates/la-io" }
+la-engine = { path = "crates/la-engine" }
+la-server = { path = "crates/la-server" }
+
+[workspace.lints.cargo]
+unused_workspace_dependencies = "allow"
