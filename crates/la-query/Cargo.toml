@@ -8,6 +8,7 @@ authors.workspace = true
 [dependencies]
 la-model.workspace = true
 chrono.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 
 [lints]
