@@ -525,8 +525,40 @@ export const RichTextInput = React.memo(function RichTextInput({
   const findKey = React.useMemo(() => JSON.stringify(findRanges), [findRanges])
   const lastFindKeyRef = React.useRef<string>(findKey)
 
-  // Register imperative focus/caret handle for keyboard navigation & toolbar restoration
-  React.useEffect(() => {
+  // Sync rendered HTML into DOM ONLY when NOT composing and when external change occurred
+  React.useLayoutEffect(() => {
+    const el = editorRef.current
+    if (!el) return
+    // NEVER overwrite DOM while an IME composition session is active!
+    if (isComposingRef.current) return
+
+    const isFocused = document.activeElement === el
+    const findChanged = lastFindKeyRef.current !== findKey
+    lastFindKeyRef.current = findKey
+
+    if (isFocused && spansJson === lastLocalSpansJsonRef.current && !findChanged) {
+      return
+    }
+
+    const savedSelection = isFocused ? getSelectionOffsets(el) : null
+    if (el.innerHTML !== html) {
+      el.innerHTML = html
+    }
+    lastLocalSpansJsonRef.current = spansJson
+
+    if (isFocused && savedSelection) {
+      const maxLen = spansToPlainText(spans).length
+      setSelectionOffsets(
+        el,
+        Math.min(savedSelection.start, maxLen),
+        Math.min(savedSelection.end, maxLen),
+      )
+    }
+  }, [html, spans, spansJson, findKey])
+
+  // Register imperative focus/caret handle synchronously after DOM sync so
+  // block kind transforms that remount RichTextInput never drop fast keystrokes.
+  React.useLayoutEffect(() => {
     if (!registerHandle) return
     const handle: RichTextInputHandle = {
       focus: (position = "end") => {
@@ -561,37 +593,6 @@ export const RichTextInput = React.memo(function RichTextInput({
     registerHandle(blockId, handle)
     return () => registerHandle(blockId, null)
   }, [blockId, registerHandle])
-
-  // Sync rendered HTML into DOM ONLY when NOT composing and when external change occurred
-  React.useLayoutEffect(() => {
-    const el = editorRef.current
-    if (!el) return
-    // NEVER overwrite DOM while an IME composition session is active!
-    if (isComposingRef.current) return
-
-    const isFocused = document.activeElement === el
-    const findChanged = lastFindKeyRef.current !== findKey
-    lastFindKeyRef.current = findKey
-
-    if (isFocused && spansJson === lastLocalSpansJsonRef.current && !findChanged) {
-      return
-    }
-
-    const savedSelection = isFocused ? getSelectionOffsets(el) : null
-    if (el.innerHTML !== html) {
-      el.innerHTML = html
-    }
-    lastLocalSpansJsonRef.current = spansJson
-
-    if (isFocused && savedSelection) {
-      const maxLen = spansToPlainText(spans).length
-      setSelectionOffsets(
-        el,
-        Math.min(savedSelection.start, maxLen),
-        Math.min(savedSelection.end, maxLen),
-      )
-    }
-  }, [html, spans, spansJson, findKey])
 
   const emitSelection = React.useCallback(() => {
     const el = editorRef.current

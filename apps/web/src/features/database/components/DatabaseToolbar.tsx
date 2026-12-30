@@ -106,9 +106,9 @@ export function DatabaseToolbar({
 
   return (
     <div className="flex flex-col gap-2.5 border-b border-(--ll-line-soft) pb-3">
-      {/* Row 1: Editable Database Title + Primary Actions */}
+      {/* Row 1: Full Untruncated Database Title + Row Count + Primary + New Record */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-[220px] flex-1 items-center gap-2">
           <Icon name="table" size={18} className="shrink-0 text-ink-you" />
           <input
             type="text"
@@ -132,6 +132,145 @@ export function DatabaseToolbar({
           </Badge>
         </div>
 
+        {/* Primary + New Record Button */}
+        <Button
+          type="button"
+          size="sm"
+          data-testid="db-add-row"
+          onClick={() => void actions.addRow()}
+          className="shrink-0"
+        >
+          <Icon name="plus" size={14} />
+          <span>{compact ? "New" : "New Record"}</span>
+        </Button>
+      </div>
+
+      {/* Row 2: View Switcher Tabs + Search + Filter/Sort/Group/Properties/More */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1">
+          {database.views.map((view) => {
+            const isActive = view.id === activeView.id
+            const meta = VIEW_KIND_MAP[view.kind]
+            const isFirstOfKind = !seenKinds.has(view.kind)
+            seenKinds.add(view.kind)
+            const testId = isFirstOfKind ? `db-view-tab-${view.kind}` : `db-view-tab-${view.id}`
+
+            if (renamingViewId === view.id) {
+              return (
+                <div
+                  key={view.id}
+                  className="flex items-center gap-1 rounded-sm border border-ink-you bg-slip px-2 py-0.5"
+                >
+                  <Icon name={meta.icon} size={13} className="text-ink-you" />
+                  <input
+                    value={viewNameDraft}
+                    onChange={(e) => setViewNameDraft(e.target.value)}
+                    onBlur={() => void commitRenameView(view)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void commitRenameView(view)
+                      if (e.key === "Escape") setRenamingViewId(null)
+                    }}
+                    autoFocus
+                    aria-label="Rename view"
+                    className="h-6 w-24 bg-transparent font-hand text-xs font-bold text-ink outline-none"
+                  />
+                </div>
+              )
+            }
+
+            return (
+              <div
+                key={view.id}
+                className={cn(
+                  "group/tab inline-flex items-center rounded-sm border transition-colors",
+                  isActive
+                    ? "border-ink bg-hi-select text-ink shadow-xs"
+                    : "border-transparent bg-transparent text-ink-soft hover:border-(--ll-line-soft) hover:bg-paper-shade/60 hover:text-ink",
+                )}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  data-testid={testId}
+                  data-view-id={view.id}
+                  data-view-kind={view.kind}
+                  onClick={() => void actions.selectView(view.id)}
+                  onDoubleClick={() => startRenameView(view)}
+                  className="inline-flex h-7 items-center gap-1.5 px-2.5 font-hand text-xs font-bold"
+                >
+                  <Icon name={meta.icon} size={13} className={isActive ? "text-ink" : "text-ink-muted"} />
+                  <span>{view.name}</span>
+                </button>
+
+                {isActive ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`Manage ${view.name} view`}
+                        data-testid={`db-view-menu-${view.kind}`}
+                        className="me-1 rounded-sm p-0.5 text-ink-soft hover:bg-paper/60 hover:text-ink"
+                      >
+                        <Icon name="chevron-down" size={12} />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-44">
+                      <DropdownMenuItem onSelect={() => startRenameView(view)}>
+                        <Icon name="pencil" size={13} />
+                        <span>Rename view</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => void actions.addView(view.kind, `${view.name} Copy`)}
+                      >
+                        <Icon name="copy" size={13} />
+                        <span>Duplicate view</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        disabled={database.views.length <= 1}
+                        onSelect={() => void actions.deleteView(view.id)}
+                      >
+                        <Icon name="trash" size={13} />
+                        <span>Delete view</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
+              </div>
+            )
+          })}
+
+          {/* + Add View Dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                data-testid="db-add-view-btn"
+                className="inline-flex h-7 items-center gap-1 rounded-sm border border-dashed border-(--ll-line) px-2 font-hand text-xs font-semibold text-ink-soft transition-colors hover:border-ink hover:bg-slip hover:text-ink"
+              >
+                <Icon name="plus" size={12} />
+                <span>Add View</span>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-44">
+              <DropdownMenuLabel>Create View</DropdownMenuLabel>
+              {VIEW_KIND_LIST.map((item) => (
+                <DropdownMenuItem
+                  key={item.kind}
+                  data-testid={`db-add-view-${item.kind}`}
+                  onSelect={() => void actions.addView(item.kind)}
+                >
+                  <Icon name={item.icon} size={14} />
+                  <span>{item.label}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {/* Search + View Controls */}
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Inline Search */}
           <div className="relative flex items-center">
@@ -149,7 +288,7 @@ export function DatabaseToolbar({
               data-testid="db-search-input"
               className={cn(
                 "h-7 rounded-sm border border-(--ll-line-soft) bg-slip/80 ps-7 pe-6 font-hand text-xs text-ink outline-none transition-all placeholder:text-pencil-text focus:border-ink-you focus:bg-slip",
-                compact ? "w-28 focus:w-40" : "w-36 focus:w-48",
+                compact ? "w-36 focus:w-44" : "w-44 focus:w-52",
               )}
             />
             {searchText ? (
@@ -236,142 +375,7 @@ export function DatabaseToolbar({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-
-          {/* Primary + New Record Button */}
-          <Button
-            type="button"
-            size="sm"
-            data-testid="db-add-row"
-            onClick={() => void actions.addRow()}
-          >
-            <Icon name="plus" size={14} />
-            <span>{compact ? "New" : "New Record"}</span>
-          </Button>
         </div>
-      </div>
-
-      {/* Row 2: View Switcher Tabs + Add View */}
-      <div className="flex flex-wrap items-center gap-1">
-        {database.views.map((view) => {
-          const isActive = view.id === activeView.id
-          const meta = VIEW_KIND_MAP[view.kind]
-          const isFirstOfKind = !seenKinds.has(view.kind)
-          seenKinds.add(view.kind)
-          const testId = isFirstOfKind ? `db-view-tab-${view.kind}` : `db-view-tab-${view.id}`
-
-          if (renamingViewId === view.id) {
-            return (
-              <div
-                key={view.id}
-                className="flex items-center gap-1 rounded-sm border border-ink-you bg-slip px-2 py-0.5"
-              >
-                <Icon name={meta.icon} size={13} className="text-ink-you" />
-                <input
-                  value={viewNameDraft}
-                  onChange={(e) => setViewNameDraft(e.target.value)}
-                  onBlur={() => void commitRenameView(view)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void commitRenameView(view)
-                    if (e.key === "Escape") setRenamingViewId(null)
-                  }}
-                  autoFocus
-                  aria-label="Rename view"
-                  className="h-6 w-24 bg-transparent font-hand text-xs font-bold text-ink outline-none"
-                />
-              </div>
-            )
-          }
-
-          return (
-            <div
-              key={view.id}
-              className={cn(
-                "group/tab inline-flex items-center rounded-sm border transition-colors",
-                isActive
-                  ? "border-ink bg-hi-select text-ink shadow-xs"
-                  : "border-transparent bg-transparent text-ink-soft hover:border-(--ll-line-soft) hover:bg-paper-shade/60 hover:text-ink",
-              )}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                data-testid={testId}
-                data-view-id={view.id}
-                data-view-kind={view.kind}
-                onClick={() => void actions.selectView(view.id)}
-                onDoubleClick={() => startRenameView(view)}
-                className="inline-flex h-7 items-center gap-1.5 px-2.5 font-hand text-xs font-bold"
-              >
-                <Icon name={meta.icon} size={13} className={isActive ? "text-ink" : "text-ink-muted"} />
-                <span>{view.name}</span>
-              </button>
-
-              {isActive ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label={`Manage ${view.name} view`}
-                      data-testid={`db-view-menu-${view.kind}`}
-                      className="me-1 rounded-sm p-0.5 text-ink-soft hover:bg-paper/60 hover:text-ink"
-                    >
-                      <Icon name="chevron-down" size={12} />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-44">
-                    <DropdownMenuItem onSelect={() => startRenameView(view)}>
-                      <Icon name="pencil" size={13} />
-                      <span>Rename view</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() => void actions.addView(view.kind, `${view.name} Copy`)}
-                    >
-                      <Icon name="copy" size={13} />
-                      <span>Duplicate view</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      variant="destructive"
-                      disabled={database.views.length <= 1}
-                      onSelect={() => void actions.deleteView(view.id)}
-                    >
-                      <Icon name="trash" size={13} />
-                      <span>Delete view</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-            </div>
-          )
-        })}
-
-        {/* + Add View Dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              data-testid="db-add-view-btn"
-              className="inline-flex h-7 items-center gap-1 rounded-sm border border-dashed border-(--ll-line) px-2 font-hand text-xs font-semibold text-ink-soft transition-colors hover:border-ink hover:bg-slip hover:text-ink"
-            >
-              <Icon name="plus" size={12} />
-              <span>Add View</span>
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-44">
-            <DropdownMenuLabel>Create View</DropdownMenuLabel>
-            {VIEW_KIND_LIST.map((item) => (
-              <DropdownMenuItem
-                key={item.kind}
-                data-testid={`db-add-view-${item.kind}`}
-                onSelect={() => void actions.addView(item.kind)}
-              >
-                <Icon name={item.icon} size={14} />
-                <span>{item.label}</span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
 
       {/* Row 3: Active Removable Filter & Sort Chips */}

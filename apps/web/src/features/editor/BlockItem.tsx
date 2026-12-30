@@ -128,6 +128,7 @@ export interface BlockItemProps {
     patch: { kind?: BlockKind; content?: RichTextSpan[] },
     immediate?: boolean,
   ) => void
+  onTransformBlock?: (blockId: BlockId, kind: BlockKind, content: RichTextSpan[]) => void
   onSplitBlock: (blockId: BlockId, before: RichTextSpan[], after: RichTextSpan[]) => void
   onBackspaceAtStart: (blockId: BlockId) => void
   onIndentBlock: (blockId: BlockId) => void
@@ -185,6 +186,7 @@ export const BlockItem = React.memo(function BlockItem({
   renderDatabase,
   renderChildren,
   onUpdateBlock,
+  onTransformBlock,
   onSplitBlock,
   onBackspaceAtStart,
   onIndentBlock,
@@ -269,8 +271,13 @@ export const BlockItem = React.memo(function BlockItem({
     mentionOpen,
     onChangeSpans: (nextSpans: RichTextSpan[], immediate?: boolean) =>
       onUpdateBlock(block.id, { content: nextSpans }, immediate),
-    onTransformKind: (nextKind: BlockKind, nextSpans: RichTextSpan[]) =>
-      onUpdateBlock(block.id, { kind: nextKind, content: nextSpans }, true),
+    onTransformKind: (nextKind: BlockKind, nextSpans: RichTextSpan[]) => {
+      if (onTransformBlock) {
+        onTransformBlock(block.id, nextKind, nextSpans)
+      } else {
+        onUpdateBlock(block.id, { kind: nextKind, content: nextSpans }, true)
+      }
+    },
     onSplitBlock: (before: RichTextSpan[], after: RichTextSpan[]) =>
       onSplitBlock(block.id, before, after),
     onBackspaceAtStart: () => onBackspaceAtStart(block.id),
@@ -880,4 +887,31 @@ export const BlockItem = React.memo(function BlockItem({
       )}
     </div>
   )
+}, (prev, next) => {
+  if (
+    prev.block !== next.block ||
+    prev.depth !== next.depth ||
+    prev.numberedIndex !== next.numberedIndex ||
+    prev.isSelected !== next.isSelected ||
+    prev.isHighlightedFlash !== next.isHighlightedFlash ||
+    prev.dragOverPosition !== next.dragOverPosition ||
+    prev.slashOpen !== next.slashOpen ||
+    prev.mentionOpen !== next.mentionOpen ||
+    prev.codeLineNumbers !== next.codeLineNumbers ||
+    prev.allDocs !== next.allDocs ||
+    prev.findRanges !== next.findRanges ||
+    prev.blockComments !== next.blockComments ||
+    prev.doc.id !== next.doc.id
+  ) {
+    return false
+  }
+  if (
+    next.block.children.length > 0 ||
+    next.block.kind.type === "database" ||
+    next.block.kind.type === "surfaceRef" ||
+    next.block.kind.type === "noteContainer"
+  ) {
+    return prev.doc === next.doc && prev.databases === next.databases
+  }
+  return true
 })

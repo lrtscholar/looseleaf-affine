@@ -20,13 +20,13 @@ function computeForceLayout(graph: LinkGraph, width: number, height: number): Po
   const count = graph.nodes.length
   if (count === 0) return []
 
-  const radius = Math.min(width, height) * 0.34
+  const radius = Math.min(width, height) * 0.40
   const nodes: PositionedNode[] = graph.nodes.map((node, i) => {
     const angle = (i / Math.max(1, count)) * Math.PI * 2 - Math.PI / 2
-    const ring = node.inDegree + node.outDegree === 0 ? 1.15 : 0.78
+    const ring = node.inDegree + node.outDegree === 0 ? 1.12 : 0.86
     return {
       ...node,
-      x: cx + Math.cos(angle) * radius * ring,
+      x: cx + Math.cos(angle) * radius * ring * 1.25,
       y: cy + Math.sin(angle) * radius * ring,
     }
   })
@@ -36,7 +36,7 @@ function computeForceLayout(graph: LinkGraph, width: number, height: number): Po
   const vy = new Map(nodes.map((n) => [n.docId, 0]))
 
   // Deterministic lightweight spring-electric relaxation
-  const iterations = Math.min(90, 30 + count * 4)
+  const iterations = Math.min(140, 70 + count * 6)
   for (let iter = 0; iter < iterations; iter++) {
     // Repulsion between all pairs
     for (let i = 0; i < nodes.length; i++) {
@@ -45,9 +45,9 @@ function computeForceLayout(graph: LinkGraph, width: number, height: number): Po
         const b = nodes[j]
         const dx = b.x - a.x
         const dy = b.y - a.y
-        const distSq = dx * dx + dy * dy + 16
+        const distSq = dx * dx + dy * dy + 24
         const dist = Math.sqrt(distSq)
-        const force = 5200 / distSq
+        const force = 18000 / distSq
         const fx = (dx / dist) * force
         const fy = (dy / dist) * force
         vx.set(a.docId, (vx.get(a.docId) ?? 0) - fx)
@@ -65,8 +65,8 @@ function computeForceLayout(graph: LinkGraph, width: number, height: number): Po
       const dx = dst.x - src.x
       const dy = dst.y - src.y
       const dist = Math.sqrt(dx * dx + dy * dy) || 1
-      const targetLen = 170
-      const force = (dist - targetLen) * 0.035
+      const targetLen = 210
+      const force = (dist - targetLen) * 0.024
       const fx = (dx / dist) * force
       const fy = (dy / dist) * force
       vx.set(src.docId, (vx.get(src.docId) ?? 0) + fx)
@@ -77,12 +77,12 @@ function computeForceLayout(graph: LinkGraph, width: number, height: number): Po
 
     // Gentle gravity toward center + damping
     for (const n of nodes) {
-      const nvx = ((vx.get(n.docId) ?? 0) + (cx - n.x) * 0.012) * 0.72
-      const nvy = ((vy.get(n.docId) ?? 0) + (cy - n.y) * 0.012) * 0.72
+      const nvx = ((vx.get(n.docId) ?? 0) + (cx - n.x) * 0.004) * 0.76
+      const nvy = ((vy.get(n.docId) ?? 0) + (cy - n.y) * 0.004) * 0.76
       vx.set(n.docId, nvx)
       vy.set(n.docId, nvy)
-      n.x = Math.max(70, Math.min(width - 70, n.x + nvx))
-      n.y = Math.max(60, Math.min(height - 60, n.y + nvy))
+      n.x = Math.max(115, Math.min(width - 115, n.x + nvx))
+      n.y = Math.max(58, Math.min(height - 72, n.y + nvy))
     }
   }
 
@@ -477,12 +477,19 @@ export function KnowledgeGraphView(): React.JSX.Element {
 
                       {/* Node Title Label */}
                       <text
-                        y={r + 16}
+                        y={r + 17}
                         textAnchor="middle"
                         fontSize={13}
                         fontWeight={hoveredId === node.docId ? 700 : 600}
                         fill="var(--ll-ink)"
-                        style={{ fontFamily: "var(--font-hand)", pointerEvents: "none" }}
+                        stroke="var(--ll-paper)"
+                        strokeWidth={4}
+                        strokeLinejoin="round"
+                        style={{
+                          fontFamily: "var(--font-hand)",
+                          pointerEvents: "none",
+                          paintOrder: "stroke",
+                        }}
                       >
                         {node.title.length > 28 ? `${node.title.slice(0, 26)}…` : node.title}
                       </text>

@@ -72,14 +72,17 @@ export function normalizeSpans(spans: RichTextSpan[]): RichTextSpan[] {
 interface CharCell {
   ch: string
   marks: TextMarks
+  chipGroup?: number
 }
 
 function spansToChars(spans: RichTextSpan[]): CharCell[] {
   const chars: CharCell[] = []
+  let nextChipGroup = 1
   for (const span of spans) {
     const marks = cleanMarks(span.marks ?? {})
+    const chipGroup = isChipMark(marks) ? nextChipGroup++ : undefined
     for (let i = 0; i < span.text.length; i++) {
-      chars.push({ ch: span.text[i], marks })
+      chars.push({ ch: span.text[i], marks, chipGroup })
     }
   }
   return chars
@@ -90,13 +93,19 @@ function charsToSpans(chars: CharCell[]): RichTextSpan[] {
   const spans: RichTextSpan[] = []
   let currentText = chars[0].ch
   let currentMarks = chars[0].marks
+  let currentChipGroup = chars[0].chipGroup
   for (let i = 1; i < chars.length; i++) {
-    if (marksEqual(currentMarks, chars[i].marks) && !isChipMark(currentMarks)) {
+    const sameChip =
+      isChipMark(currentMarks) &&
+      currentChipGroup !== undefined &&
+      currentChipGroup === chars[i].chipGroup
+    if (marksEqual(currentMarks, chars[i].marks) && (!isChipMark(currentMarks) || sameChip)) {
       currentText += chars[i].ch
     } else {
       spans.push({ text: currentText, marks: cleanMarks(currentMarks) })
       currentText = chars[i].ch
       currentMarks = chars[i].marks
+      currentChipGroup = chars[i].chipGroup
     }
   }
   spans.push({ text: currentText, marks: cleanMarks(currentMarks) })
@@ -145,6 +154,7 @@ export function applyMarkToRange(
   const s = Math.max(0, Math.min(start, chars.length))
   const e = Math.max(s, Math.min(end, chars.length))
   if (s === e) return normalizeSpans(spans)
+  const newChipGroup = isChipMark(patch) ? -1 : undefined
   for (let i = s; i < e; i++) {
     const next: TextMarks = { ...chars[i].marks }
     for (const [k, v] of Object.entries(patch) as [keyof TextMarks, unknown][]) {
@@ -154,7 +164,12 @@ export function applyMarkToRange(
         ;(next as Record<string, unknown>)[k] = v
       }
     }
-    chars[i] = { ch: chars[i].ch, marks: cleanMarks(next) }
+    const cleaned = cleanMarks(next)
+    chars[i] = {
+      ch: chars[i].ch,
+      marks: cleaned,
+      chipGroup: isChipMark(cleaned) ? (newChipGroup ?? chars[i].chipGroup) : undefined,
+    }
   }
   return charsToSpans(chars)
 }
@@ -188,9 +203,10 @@ export function replaceTextRange(
             ? chars[Math.max(0, s - 1)].marks
             : {},
       )
+  const insertedChipGroup = isChipMark(inheritMarks) ? -1 : undefined
   const inserted: CharCell[] = []
   for (let i = 0; i < replacement.length; i++) {
-    inserted.push({ ch: replacement[i], marks: inheritMarks })
+    inserted.push({ ch: replacement[i], marks: inheritMarks, chipGroup: insertedChipGroup })
   }
   const next = [...chars.slice(0, s), ...inserted, ...chars.slice(e)]
   return charsToSpans(next)

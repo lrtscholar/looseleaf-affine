@@ -1263,10 +1263,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }): 
     async (docId: DocId) => {
       if (!activeWorkspaceId) return
       try {
-        await rpcExpect({ op: "trashDoc", params: { workspaceId: activeWorkspaceId, docId } }, "ack")
+        const res = await rpcExpect(
+          { op: "trashDoc", params: { workspaceId: activeWorkspaceId, docId } },
+          "doc",
+        )
         setAllDocsRaw((prev) =>
           prev.map((d) =>
-            d.id === docId ? { ...d, trashed: true, trashedAt: new Date().toISOString() } : d,
+            d.id === docId
+              ? {
+                  ...d,
+                  trashed: res.value.meta.trashed,
+                  trashedAt: res.value.meta.trashedAt ?? new Date().toISOString(),
+                }
+              : d,
           ),
         )
         setFavorites((prev) =>
@@ -1293,12 +1302,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }): 
     async (docId: DocId) => {
       if (!activeWorkspaceId) return
       try {
-        await rpcExpect(
+        const res = await rpcExpect(
           { op: "restoreDoc", params: { workspaceId: activeWorkspaceId, docId } },
-          "ack",
+          "doc",
         )
         setAllDocsRaw((prev) =>
-          prev.map((d) => (d.id === docId ? { ...d, trashed: false, trashedAt: null } : d)),
+          prev.map((d) =>
+            d.id === docId
+              ? { ...d, trashed: res.value.meta.trashed, trashedAt: res.value.meta.trashedAt }
+              : d,
+          ),
         )
         toast.success("Restored document")
       } catch (err) {

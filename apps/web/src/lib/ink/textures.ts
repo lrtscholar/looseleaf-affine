@@ -35,7 +35,7 @@ export interface MaskDefsOptions {
   region?: { x: number; y: number; width: number; height: number } | 'bbox'
 }
 
-const DEFAULT_REGION = { x: -2048, y: -2048, width: 8192, height: 8192 }
+const DEFAULT_REGION = { x: -64, y: -64, width: 1600, height: 1200 }
 
 export function svgMaskDefs(o: MaskDefsOptions = {}): string {
   const kinds = o.kinds ?? GRAIN_KINDS

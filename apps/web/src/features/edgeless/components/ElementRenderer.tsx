@@ -98,18 +98,26 @@ function renderTextWithWikiLinks(
       )
     }
     return (
-      <button
+      <span
         key={idx}
-        type="button"
+        role="button"
+        tabIndex={0}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation()
           onOpenDoc(target.id, { mode: target.primaryMode })
         }}
-        className="inline cursor-pointer rounded bg-hi-select/50 px-1 font-bold text-ink-you underline decoration-ink-you/60 hover:bg-hi-select"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            e.stopPropagation()
+            onOpenDoc(target.id, { mode: target.primaryMode })
+          }
+        }}
+        className="inline cursor-pointer font-semibold text-[var(--ll-ink-you)] underline decoration-dotted decoration-[var(--ll-ink-you)]/80 underline-offset-2 hover:text-ink"
       >
         {target.title}
-      </button>
+      </span>
     )
   })
 }
@@ -670,7 +678,7 @@ function NoteCardContent({
       {/* Embedded Page Editor or Fallback Preview */}
       {!el.kind.collapsed && (
         <div
-          className="min-h-0 flex-1 overflow-auto p-3 text-sm text-ink select-text"
+          className="min-h-0 flex-1 overflow-auto p-2 text-[13px] leading-snug text-ink select-text"
           onPointerDown={(e) => {
             if (!readOnly) e.stopPropagation()
           }}
@@ -678,7 +686,7 @@ function NoteCardContent({
           {renderNoteEditor ? (
             renderNoteEditor(el.kind.blockId)
           ) : fallbackLines.length > 0 ? (
-            <div className="grid gap-1.5 font-hand text-sm leading-snug">
+            <div className="grid gap-1 font-hand text-[13px] leading-snug">
               {fallbackLines.map((line, i) => (
                 <p key={i} className={i === 0 ? "font-bold text-ink" : "text-ink-soft"}>
                   {renderTextWithWikiLinks(line, allDocs, onOpenDoc)}
@@ -725,7 +733,7 @@ function StickyNoteContent({
 
   return (
     <div
-      className="relative flex size-full flex-col px-4 pt-6 pb-3 font-script text-lg leading-snug text-ink"
+      className="relative flex size-full flex-col px-3.5 pt-5 pb-2.5 font-script text-[15px] leading-snug text-ink"
       style={{
         backgroundColor: `var(--ll-sticky-${el.kind.color})`,
         backgroundImage: "var(--ll-sticky-sheen)",
@@ -760,7 +768,7 @@ function StickyNoteContent({
               onCommitText(draft)
             }
           }}
-          className="size-full resize-none bg-transparent font-script text-lg leading-snug text-ink focus:outline-none"
+          className="size-full resize-none bg-transparent font-script text-[15px] leading-snug text-ink focus:outline-none"
         />
       ) : (
         <div className="size-full overflow-hidden whitespace-pre-wrap break-words">
@@ -921,7 +929,12 @@ function ShapeContent({
       </svg>
 
       {/* Centered Label Text */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center">
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-0 flex items-center justify-center text-center",
+          shapeType === "diamond" ? "px-10 py-4" : "p-3",
+        )}
+      >
         {isEditing ? (
           <textarea
             autoFocus

@@ -21,7 +21,7 @@ export interface BacklinksSectionProps {
   ) => void
 }
 
-export function BacklinksSection({
+export const BacklinksSection = React.memo(function BacklinksSection({
   workspaceId,
   docId,
   revision,
@@ -121,4 +121,4 @@ export function BacklinksSection({
       )}
     </section>
   )
-}
+})

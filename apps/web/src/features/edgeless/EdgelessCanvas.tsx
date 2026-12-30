@@ -85,6 +85,10 @@ type DragSession =
   | {
       kind: "move"
       startWorld: [number, number]
+      startClientX: number
+      startClientY: number
+      pointerId: number
+      captured: boolean
       movedIds: ElementId[]
       initialMap: Record<ElementId, XYWH>
       initialPointsMap: Record<ElementId, [number, number, number][]>
@@ -143,6 +147,8 @@ type DragSession =
       sourceNodeId: string
       startClientX: number
       startClientY: number
+      pointerId: number
+      captured: boolean
       activated: boolean
     }
 
@@ -241,7 +247,9 @@ export function EdgelessCanvas(props: EdgelessCanvasProps): React.JSX.Element {
   }, [backgroundProp])
 
   const [snapToGrid, setSnapToGrid] = React.useState(false)
-  const [showMinimap, setShowMinimap] = React.useState(true)
+  const [showMinimap, setShowMinimap] = React.useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true,
+  )
 
   // Tools & defaults
   const [activeTool, setActiveTool] = React.useState<EdgelessTool>("select")
@@ -1406,9 +1414,10 @@ export function EdgelessCanvas(props: EdgelessCanvasProps): React.JSX.Element {
         sourceNodeId: nodeId,
         startClientX: e.clientX,
         startClientY: e.clientY,
+        pointerId: e.pointerId,
+        captured: false,
         activated: false,
       }
-      stageRef.current?.setPointerCapture(e.pointerId)
     },
     [],
   )
@@ -1441,6 +1450,24 @@ export function EdgelessCanvas(props: EdgelessCanvasProps): React.JSX.Element {
       if (activeTool !== "select") return
 
       e.stopPropagation()
+
+      // Support entering inline edit immediately when pointerdown carries detail === 2
+      if (
+        e.detail === 2 &&
+        !el.locked &&
+        (el.kind.type === "stickyNote" ||
+          el.kind.type === "edgelessText" ||
+          el.kind.type === "shape" ||
+          el.kind.type === "connector" ||
+          el.kind.type === "frame")
+      ) {
+        e.preventDefault()
+        setSelectedIds(new Set([el.id]))
+        setEditingElementId(el.id)
+        dragRef.current = null
+        return
+      }
+
       setEditingElementId(null)
       setEditingMindmapNode(null)
 
@@ -1504,16 +1531,20 @@ export function EdgelessCanvas(props: EdgelessCanvasProps): React.JSX.Element {
         }
       }
 
+      // Defer setPointerCapture until drag exceeds 3px threshold so onDoubleClick fires reliably
       dragRef.current = {
         kind: "move",
         startWorld: getStageWorldPoint(e.clientX, e.clientY),
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        pointerId: e.pointerId,
+        captured: false,
         movedIds,
         initialMap,
         initialPointsMap,
         initialConnectorMap,
         hasMoved: false,
       }
-      stageRef.current?.setPointerCapture(e.pointerId)
     },
     [
       activeTool,
@@ -1635,6 +1666,7 @@ export function EdgelessCanvas(props: EdgelessCanvasProps): React.JSX.Element {
       }
 
       if (activeTool === "sticky") {
+        e.preventDefault()
         const el = makeShell(
           { x: wx - 92, y: wy - 80, w: 184, h: 160 },
           {
@@ -1652,6 +1684,7 @@ export function EdgelessCanvas(props: EdgelessCanvasProps): React.JSX.Element {
       }
 
       if (activeTool === "text") {
+        e.preventDefault()
         const el = makeShell(
           { x: wx - 10, y: wy - 16, w: 220, h: 48 },
           {
@@ -1855,9 +1888,24 @@ export function EdgelessCanvas(props: EdgelessCanvasProps): React.JSX.Element {
       const worldPt = getStageWorldPoint(e.clientX, e.clientY)
 
       if (session.kind === "move") {
+        const clientDist = Math.hypot(
+          e.clientX - session.startClientX,
+          e.clientY - session.startClientY,
+        )
+        if (!session.hasMoved) {
+          if (clientDist < 3) return
+          session.hasMoved = true
+          if (!session.captured) {
+            session.captured = true
+            try {
+              stageRef.current?.setPointerCapture(session.pointerId)
+            } catch {
+              // Ignore if pointer already released
+            }
+          }
+        }
         let dx = worldPt[0] - session.startWorld[0]
         let dy = worldPt[1] - session.startWorld[1]
-        if (Math.hypot(dx, dy) > 2) session.hasMoved = true
 
         // Compute moving combined box for Smart Guides & Grid Snap
         const movingRects = session.movedIds
@@ -2096,6 +2144,14 @@ export function EdgelessCanvas(props: EdgelessCanvasProps): React.JSX.Element {
       if (session.kind === "reparentMindmap") {
         if (!session.activated && Math.hypot(e.clientX - session.startClientX, e.clientY - session.startClientY) > 6) {
           session.activated = true
+          if (!session.captured) {
+            session.captured = true
+            try {
+              stageRef.current?.setPointerCapture(session.pointerId)
+            } catch {
+              // Ignore if pointer already released
+            }
+          }
           setReparentDrag({
             elementId: session.elementId,
             sourceNodeId: session.sourceNodeId,

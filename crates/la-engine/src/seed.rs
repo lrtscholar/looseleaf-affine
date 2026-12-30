@@ -527,10 +527,10 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
         now,
     );
 
-    // Slide 2 Frame: Crate Mindmap
+    // Slide 2 Frame: Crate Mindmap (wide horizontal gap from Slide 1 so zero bleed into Presentation mode)
     let slide2_frame = make_element(
         slide2_frame_id.clone(),
-        XYWH::new(1080.0, 40.0, 960.0, 540.0),
+        XYWH::new(1280.0, 40.0, 1160.0, 540.0),
         2,
         None,
         ElementKind::Frame {
@@ -545,7 +545,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
     // Note Card inside Slide 1
     let note_card_el = make_element(
         new_id(),
-        XYWH::new(80.0, 95.0, 260.0, 175.0),
+        XYWH::new(72.0, 82.0, 285.0, 210.0),
         10,
         Some(slide1_frame_id.clone()),
         ElementKind::NoteCard {
@@ -564,7 +564,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
 
     let shape_ui = make_element(
         shape_ui_id.clone(),
-        XYWH::new(400.0, 105.0, 190.0, 84.0),
+        XYWH::new(405.0, 96.0, 190.0, 84.0),
         11,
         Some(slide1_frame_id.clone()),
         ElementKind::Shape {
@@ -583,7 +583,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
 
     let shape_engine = make_element(
         shape_engine_id.clone(),
-        XYWH::new(690.0, 105.0, 200.0, 84.0),
+        XYWH::new(705.0, 96.0, 200.0, 84.0),
         12,
         Some(slide1_frame_id.clone()),
         ElementKind::Shape {
@@ -602,7 +602,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
 
     let shape_storage = make_element(
         shape_storage_id.clone(),
-        XYWH::new(690.0, 280.0, 200.0, 96.0),
+        XYWH::new(682.0, 272.0, 246.0, 122.0),
         13,
         Some(slide1_frame_id.clone()),
         ElementKind::Shape {
@@ -612,7 +612,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
             stroke: "#df6b3c".to_owned(),
             stroke_width: 2.0,
             dashed: false,
-            text: "SQLite + FTS5 + Blobs".to_owned(),
+            text: "SQLite + FTS5\n+ Blobs".to_owned(),
             font_size: 14.0,
             radius: 0.0,
         },
@@ -622,7 +622,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
     // 3 Looseleaf Sticky Notes in Yellow / Green / Pink inside Slide 1
     let sticky_yellow = make_element(
         new_id(),
-        XYWH::new(90.0, 325.0, 175.0, 150.0),
+        XYWH::new(76.0, 340.0, 188.0, 174.0),
         20,
         Some(slide1_frame_id.clone()),
         ElementKind::StickyNote {
@@ -634,7 +634,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
     );
     let sticky_green = make_element(
         new_id(),
-        XYWH::new(295.0, 340.0, 175.0, 150.0),
+        XYWH::new(284.0, 354.0, 188.0, 174.0),
         21,
         Some(slide1_frame_id.clone()),
         ElementKind::StickyNote {
@@ -646,7 +646,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
     );
     let sticky_pink = make_element(
         new_id(),
-        XYWH::new(495.0, 320.0, 175.0, 150.0),
+        XYWH::new(492.0, 338.0, 184.0, 174.0),
         22,
         Some(slide1_frame_id.clone()),
         ElementKind::StickyNote {
@@ -660,7 +660,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
     // Curved and Orthogonal Smart Connectors connecting the scribbled shapes
     let mut conn_curved = make_element(
         new_id(),
-        XYWH::new(590.0, 147.0, 100.0, 10.0),
+        XYWH::new(595.0, 138.0, 110.0, 10.0),
         15,
         Some(slide1_frame_id.clone()),
         ElementKind::Connector {
@@ -686,7 +686,7 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
 
     let mut conn_ortho = make_element(
         new_id(),
-        XYWH::new(790.0, 189.0, 10.0, 91.0),
+        XYWH::new(805.0, 180.0, 10.0, 92.0),
         16,
         Some(slide1_frame_id.clone()),
         ElementKind::Connector {
@@ -710,43 +710,54 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
         now,
     );
 
-    // Balanced Mindmap of the Rust crates inside Slide 2
+    // Balanced Mindmap of the Rust crates cleanly centered inside Slide 2
     let crates_root = mm_node(
-        "Looseleaf AFFiNE Crates",
+        "Looseleaf Crates",
         Some("#df6b3c"),
         vec![
             mm_node(
                 "Core Data",
                 Some("#2c4f9e"),
                 vec![
-                    mm_node("la-model (Wire & Domain)", None, Vec::new()),
-                    mm_node("la-crdt (OpLog & Undo)", None, Vec::new()),
-                    mm_node("la-storage (SQLite & Blobs)", None, Vec::new()),
+                    mm_node("la-model (Wire)", None, Vec::new()),
+                    mm_node("la-crdt (OpLog)", None, Vec::new()),
+                    mm_node("la-storage (WAL)", None, Vec::new()),
                 ],
             ),
             mm_node(
-                "Intelligence & Canvas",
+                "Search & Canvas",
                 Some("#3b7a4b"),
                 vec![
-                    mm_node("la-search (FTS5 & Graph)", None, Vec::new()),
-                    mm_node("la-query (Collections & Views)", None, Vec::new()),
-                    mm_node("la-canvas (Routing & SVG)", None, Vec::new()),
+                    mm_node("la-search (FTS5)", None, Vec::new()),
+                    mm_node("la-query (Views)", None, Vec::new()),
+                    mm_node("la-canvas (SVG)", None, Vec::new()),
                 ],
             ),
             mm_node(
-                "Runtime & Portability",
+                "Runtime & IO",
                 Some("#8f6fd6"),
                 vec![
-                    mm_node("la-io (MD / HTML / ZIP)", None, Vec::new()),
-                    mm_node("la-engine (Unified RPC Hub)", None, Vec::new()),
-                    mm_node("la-server & src-tauri", None, Vec::new()),
+                    mm_node("la-io (MD / ZIP)", None, Vec::new()),
+                    mm_node("la-engine (RPC)", None, Vec::new()),
+                    mm_node("la-server / Tauri", None, Vec::new()),
                 ],
             ),
         ],
     );
+    let probe_mm = la_canvas::layout_mindmap(
+        &crates_root,
+        [0.0, 0.0],
+        MindmapLayout::Balanced,
+        MindmapStyle::One,
+    );
+    let target_min_x = slide2_frame.xywh.x + (slide2_frame.xywh.w - probe_mm.bounds.w) * 0.5;
+    let target_min_y = slide2_frame.xywh.y + (slide2_frame.xywh.h - probe_mm.bounds.h) * 0.5;
     let laid_mm = la_canvas::layout_mindmap(
         &crates_root,
-        [1560.0, 310.0],
+        [
+            target_min_x - probe_mm.bounds.x,
+            target_min_y - probe_mm.bounds.y,
+        ],
         MindmapLayout::Balanced,
         MindmapStyle::One,
     );
@@ -1525,4 +1536,78 @@ pub(crate) fn seed_starter_workspace(inner: &mut EngineInner) -> EngineResult<Wo
     la_search::reindex_workspace(inner.storage.conn(), &ws_id)?;
 
     Ok(workspace)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Engine;
+    use la_model::{RpcData, RpcRequest, RpcResponse};
+
+    #[test]
+    fn seeded_slide2_mindmap_fits_inside_frame_with_margin_and_no_slide1_bleed() {
+        let engine = Engine::open_in_memory_seeded().expect("open seeded in-memory engine");
+        let ws_id = match engine.dispatch(RpcRequest::ListWorkspaces) {
+            RpcResponse::Ok {
+                data: RpcData::Workspaces(ws),
+            } => ws[0].id.clone(),
+            other => panic!("unexpected list_workspaces response: {other:?}"),
+        };
+        let docs = match engine.dispatch(RpcRequest::ListDocs {
+            workspace_id: ws_id.clone(),
+            include_trashed: true,
+            folder_id: None,
+            tag_id: None,
+            templates_only: false,
+            journals_only: false,
+        }) {
+            RpcResponse::Ok {
+                data: RpcData::Docs(docs),
+            } => docs,
+            other => panic!("unexpected list_docs response: {other:?}"),
+        };
+        let arch = docs
+            .iter()
+            .find(|d| d.title == "Architecture Whiteboard")
+            .expect("Architecture Whiteboard doc");
+        let doc = match engine.dispatch(RpcRequest::GetDoc {
+            workspace_id: ws_id,
+            doc_id: arch.id.clone(),
+        }) {
+            RpcResponse::Ok {
+                data: RpcData::Doc(doc),
+            } => doc,
+            other => panic!("unexpected get_doc response: {other:?}"),
+        };
+
+        let mut slide1 = None;
+        let mut slide2 = None;
+        let mut mindmap = None;
+        for el in doc.elements.values() {
+            match &el.kind {
+                ElementKind::Frame { order: 0, .. } => slide1 = Some(el),
+                ElementKind::Frame { order: 1, .. } => slide2 = Some(el),
+                ElementKind::Mindmap { .. } => mindmap = Some(el),
+                _ => {}
+            }
+        }
+        let s1 = slide1.expect("slide 1 frame");
+        let s2 = slide2.expect("slide 2 frame");
+        let mm = mindmap.expect("mindmap element");
+
+        assert!(
+            s2.xywh.x - s1.xywh.right() >= 260.0,
+            "expected >= 260px horizontal gap between Slide 1 and Slide 2, got {}",
+            s2.xywh.x - s1.xywh.right()
+        );
+
+        let left_margin = mm.xywh.x - s2.xywh.x;
+        let right_margin = s2.xywh.right() - mm.xywh.right();
+        let top_margin = mm.xywh.y - s2.xywh.y;
+        let bottom_margin = s2.xywh.bottom() - mm.xywh.bottom();
+        assert!(left_margin >= 36.0, "left margin {left_margin} < 36");
+        assert!(right_margin >= 36.0, "right margin {right_margin} < 36");
+        assert!(top_margin >= 36.0, "top margin {top_margin} < 36");
+        assert!(bottom_margin >= 36.0, "bottom margin {bottom_margin} < 36");
+    }
 }

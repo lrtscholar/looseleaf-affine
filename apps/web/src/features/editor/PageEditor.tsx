@@ -45,6 +45,9 @@ import type {
   TextSelectionState,
 } from "./types"
 
+const EMPTY_FIND_RANGES: { start: number; end: number; isActive: boolean }[] = []
+const EMPTY_COMMENTS: Doc["comments"] = []
+
 const FONT_FAMILY_CLASSES: Record<FontFamily, string> = {
   hand: "font-hand",
   script: "font-script",
@@ -130,26 +133,46 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
 
   // Imperative rich-text block handles for focus & caret manipulation
   const handlesRef = React.useRef<Map<BlockId, RichTextInputHandle>>(new Map())
+  const pendingFocusRef = React.useRef<{
+    blockId: BlockId
+    pos: "start" | "end" | number
+  } | null>(null)
+
   const registerHandle = React.useCallback(
     (blockId: BlockId, handle: RichTextInputHandle | null) => {
-      if (handle) handlesRef.current.set(blockId, handle)
-      else handlesRef.current.delete(blockId)
+      if (handle) {
+        handlesRef.current.set(blockId, handle)
+        if (pendingFocusRef.current?.blockId === blockId) {
+          const { pos } = pendingFocusRef.current
+          pendingFocusRef.current = null
+          handle.focus(pos)
+        }
+      } else {
+        handlesRef.current.delete(blockId)
+      }
     },
     [],
   )
 
   const focusBlockDeferred = React.useCallback(
     (blockId: BlockId, pos: "start" | "end" | number = "end") => {
+      pendingFocusRef.current = { blockId, pos }
       requestAnimationFrame(() => {
+        if (pendingFocusRef.current?.blockId !== blockId) return
+        pendingFocusRef.current = null
         handlesRef.current.get(blockId)?.focus(pos)
       })
     },
     [],
   )
 
-  // Debounced per-block content persistence timers
+  // Debounced per-block content persistence timers & monotonic edit version guards
   const saveTimersRef = React.useRef<Map<BlockId, number>>(new Map())
+  const blockEditVersionRef = React.useRef<Map<BlockId, number>>(new Map())
+  const metaVersionRef = React.useRef<number>(0)
   React.useEffect(() => {
+    blockEditVersionRef.current.clear()
+    metaVersionRef.current = 0
     return () => {
       for (const timer of saveTimersRef.current.values()) {
         window.clearTimeout(timer)
@@ -171,6 +194,8 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
 
   // Drag-and-drop state
   const [draggingBlockId, setDraggingBlockId] = React.useState<BlockId | null>(null)
+  const draggingBlockIdRef = React.useRef<BlockId | null>(null)
+  draggingBlockIdRef.current = draggingBlockId
   const [dragOver, setDragOver] = React.useState<{
     blockId: BlockId
     pos: "before" | "after"
@@ -201,6 +226,8 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
     () => collectVisibleBlockIds(doc, effectiveRootIds),
     [doc, effectiveRootIds],
   )
+  const visibleEntriesRef = React.useRef(visibleEntries)
+  visibleEntriesRef.current = visibleEntries
 
   const visibleBlocks = React.useMemo(
     () =>
@@ -320,6 +347,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
   const handleUpdateMeta = React.useCallback(
     async (patch: Partial<DocMeta>) => {
       const cur = docRef.current
+      const myVersion = ++metaVersionRef.current
       const nextMeta: DocMeta = {
         ...cur.meta,
         ...patch,
@@ -336,9 +364,16 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
           },
           "doc",
         )
-        emitDoc(res.value)
+        const latest = docRef.current
+        if (latest.id !== cur.id) return
+        emitDoc({
+          ...latest,
+          meta: myVersion === metaVersionRef.current ? res.value.meta : latest.meta,
+          revision: Math.max(latest.revision, res.value.revision),
+        })
       } catch {
-        emitDoc(optimistic)
+        const latest = docRef.current
+        if (latest.id === cur.id) emitDoc(latest)
       }
     },
     [emitDoc, workspaceId],
@@ -348,8 +383,16 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
     async (
       blockId: BlockId,
       patch: { kind?: BlockKind; content?: RichTextSpan[] },
+      expectedVersion?: number,
     ) => {
       const cur = docRef.current
+      const version =
+        expectedVersion !== undefined
+          ? expectedVersion
+          : (blockEditVersionRef.current.get(blockId) ?? 0) + 1
+      if (expectedVersion === undefined) {
+        blockEditVersionRef.current.set(blockId, version)
+      }
       try {
         const res = await rpcExpect(
           {
@@ -365,6 +408,13 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
           "block",
         )
         const latest = docRef.current
+        if (latest.id !== cur.id) return
+        const currentVer = blockEditVersionRef.current.get(blockId) ?? 0
+        if (currentVer !== version || saveTimersRef.current.has(blockId)) {
+          // A newer local edit occurred or a debounced save is pending; skip stale overwrite
+          return
+        }
+        if (!latest.blocks[blockId]) return
         const updatedDoc: Doc = {
           ...latest,
           blocks: {
@@ -391,6 +441,9 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
       const existing = cur.blocks[blockId]
       if (!existing) return
 
+      const nextVer = (blockEditVersionRef.current.get(blockId) ?? 0) + 1
+      blockEditVersionRef.current.set(blockId, nextVer)
+
       const now = new Date().toISOString()
       const updatedBlock: Block = {
         ...existing,
@@ -413,22 +466,35 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
       }
 
       if (immediate || patch.kind !== undefined) {
-        void persistUpdateBlock(blockId, {
-          kind: patch.kind,
-          content: patch.content,
-        })
+        void persistUpdateBlock(
+          blockId,
+          {
+            kind: patch.kind,
+            content: patch.content,
+          },
+          nextVer,
+        )
       } else {
         const timer = window.setTimeout(() => {
           saveTimersRef.current.delete(blockId)
           const latestBlock = docRef.current.blocks[blockId]
+          const verAtFlush = blockEditVersionRef.current.get(blockId) ?? nextVer
           if (latestBlock) {
-            void persistUpdateBlock(blockId, { content: latestBlock.content })
+            void persistUpdateBlock(blockId, { content: latestBlock.content }, verAtFlush)
           }
         }, 280)
         saveTimersRef.current.set(blockId, timer)
       }
     },
     [persistUpdateBlock],
+  )
+
+  const handleTransformBlockKind = React.useCallback(
+    (blockId: BlockId, nextKind: BlockKind, nextSpans: RichTextSpan[]) => {
+      handleUpdateBlock(blockId, { kind: nextKind, content: nextSpans }, true)
+      focusBlockDeferred(blockId, "end")
+    },
+    [focusBlockDeferred, handleUpdateBlock],
   )
 
   const insertBlockRpc = React.useCallback(
@@ -457,21 +523,26 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
         )
         const inserted = res.value
         const latest = docRef.current
+        if (latest.id !== cur.id) return inserted
         const nextBlocks = { ...latest.blocks, [inserted.id]: inserted }
         let nextRoots = latest.rootBlockIds
 
         if (opts.parentId && nextBlocks[opts.parentId]) {
           const parent = nextBlocks[opts.parentId]
           const siblings = [...parent.children]
-          const idx = opts.afterBlockId ? siblings.indexOf(opts.afterBlockId) : -1
-          if (idx >= 0) siblings.splice(idx + 1, 0, inserted.id)
-          else siblings.push(inserted.id)
+          if (!siblings.includes(inserted.id)) {
+            const idx = opts.afterBlockId ? siblings.indexOf(opts.afterBlockId) : -1
+            if (idx >= 0) siblings.splice(idx + 1, 0, inserted.id)
+            else siblings.push(inserted.id)
+          }
           nextBlocks[opts.parentId] = { ...parent, children: siblings }
         } else {
           const siblings = [...latest.rootBlockIds]
-          const idx = opts.afterBlockId ? siblings.indexOf(opts.afterBlockId) : -1
-          if (idx >= 0) siblings.splice(idx + 1, 0, inserted.id)
-          else siblings.push(inserted.id)
+          if (!siblings.includes(inserted.id)) {
+            const idx = opts.afterBlockId ? siblings.indexOf(opts.afterBlockId) : -1
+            if (idx >= 0) siblings.splice(idx + 1, 0, inserted.id)
+            else siblings.push(inserted.id)
+          }
           nextRoots = siblings
         }
 
@@ -496,8 +567,9 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
   const handleDeleteBlock = React.useCallback(
     async (blockId: BlockId) => {
       const cur = docRef.current
-      const idx = visibleEntries.findIndex((e) => e.id === blockId)
-      const prevId = idx > 0 ? visibleEntries[idx - 1].id : null
+      const entries = visibleEntriesRef.current
+      const idx = entries.findIndex((e) => e.id === blockId)
+      const prevId = idx > 0 ? entries[idx - 1].id : null
       try {
         const res = await rpcExpect(
           {
@@ -518,7 +590,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
         // ignore
       }
     },
-    [emitDoc, focusBlockDeferred, visibleEntries, workspaceId],
+    [emitDoc, focusBlockDeferred, workspaceId],
   )
 
   const handleSplitBlock = React.useCallback(
@@ -541,6 +613,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
           await handleOutdentBlock(blockId)
         } else {
           handleUpdateBlock(blockId, { kind: { type: "paragraph" }, content: [] }, true)
+          focusBlockDeferred(blockId, "start")
         }
         return
       }
@@ -567,7 +640,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
       })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [handleUpdateBlock, insertBlockRpc],
+    [focusBlockDeferred, handleUpdateBlock, insertBlockRpc],
   )
 
   const handleIndentBlock = React.useCallback(
@@ -663,13 +736,15 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
         block.kind.type === "callout"
       ) {
         handleUpdateBlock(blockId, { kind: { type: "paragraph" } }, true)
+        focusBlockDeferred(blockId, "start")
         return
       }
 
       // 3. Merge into previous text block or delete if empty
-      const idx = visibleEntries.findIndex((e) => e.id === blockId)
+      const entries = visibleEntriesRef.current
+      const idx = entries.findIndex((e) => e.id === blockId)
       if (idx <= 0) return
-      const prevId = visibleEntries[idx - 1].id
+      const prevId = entries[idx - 1].id
       const prevBlock = cur.blocks[prevId]
       if (!prevBlock) return
 
@@ -698,7 +773,6 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
       handleOutdentBlock,
       handleUpdateBlock,
       persistUpdateBlock,
-      visibleEntries,
     ],
   )
 
@@ -754,7 +828,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
 
   const handleDropOnBlock = React.useCallback(
     async (targetBlockId: BlockId, pos: "before" | "after") => {
-      const sourceId = draggingBlockId
+      const sourceId = draggingBlockIdRef.current
       setDraggingBlockId(null)
       setDragOver(null)
       if (!sourceId || sourceId === targetBlockId) return
@@ -790,7 +864,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
         // ignore
       }
     },
-    [draggingBlockId, emitDoc, workspaceId],
+    [emitDoc, workspaceId],
   )
 
   // Convert selected blocks to an inline structured Database via Rust RPCs
@@ -1525,7 +1599,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
       setSelectedBlockIds((prev) => {
         const next = new Set(prev)
         if (shiftKey && lastSelectedAnchorRef.current && lastSelectedAnchorRef.current !== blockId) {
-          const ids = visibleEntries.map((e) => e.id)
+          const ids = visibleEntriesRef.current.map((e) => e.id)
           const a = ids.indexOf(lastSelectedAnchorRef.current)
           const b = ids.indexOf(blockId)
           if (a !== -1 && b !== -1) {
@@ -1540,7 +1614,7 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
         return next
       })
     },
-    [visibleEntries],
+    [],
   )
 
   const handleBatchDelete = async () => {
@@ -1618,11 +1692,12 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
           dragOverPosition={dragOver?.blockId === blk.id ? dragOver.pos : null}
           slashOpen={slashTrigger?.blockId === blk.id}
           mentionOpen={mentionTrigger?.blockId === blk.id}
-          findRanges={findRangesByBlock.get(blk.id) ?? []}
-          blockComments={commentsByBlock.get(blk.id) ?? []}
+          findRanges={findRangesByBlock.get(blk.id) ?? EMPTY_FIND_RANGES}
+          blockComments={commentsByBlock.get(blk.id) ?? EMPTY_COMMENTS}
           renderDatabase={renderDatabase}
           renderChildren={(parent, nextDepth) => renderSiblingList(parent.children, nextDepth)}
           onUpdateBlock={handleUpdateBlock}
+          onTransformBlock={handleTransformBlockKind}
           onSplitBlock={(bid, before, after) => void handleSplitBlock(bid, before, after)}
           onBackspaceAtStart={(bid) => void handleBackspaceAtStart(bid)}
           onIndentBlock={(bid) => void handleIndentBlock(bid)}
@@ -1651,13 +1726,15 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
             setDragOver(null)
           }}
           onFocusPrevBlock={(bid) => {
-            const idx = visibleEntries.findIndex((e) => e.id === bid)
-            if (idx > 0) focusBlockDeferred(visibleEntries[idx - 1].id, "end")
+            const entries = visibleEntriesRef.current
+            const idx = entries.findIndex((e) => e.id === bid)
+            if (idx > 0) focusBlockDeferred(entries[idx - 1].id, "end")
           }}
           onFocusNextBlock={(bid) => {
-            const idx = visibleEntries.findIndex((e) => e.id === bid)
-            if (idx >= 0 && idx < visibleEntries.length - 1) {
-              focusBlockDeferred(visibleEntries[idx + 1].id, "start")
+            const entries = visibleEntriesRef.current
+            const idx = entries.findIndex((e) => e.id === bid)
+            if (idx >= 0 && idx < entries.length - 1) {
+              focusBlockDeferred(entries[idx + 1].id, "start")
             }
           }}
           onSelectionChange={(sel) => {
@@ -1703,18 +1780,28 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
     return false
   }, [compactNoteMode, doc.blocks, effectiveRootIds])
 
+  const [creatingFirstBlock, setCreatingFirstBlock] = React.useState(false)
+  React.useEffect(() => {
+    setCreatingFirstBlock(false)
+  }, [doc.id])
+
   const handleFocusOrCreateFirstBlock = React.useCallback(async () => {
     if (effectiveRootIds.length > 0) {
       focusBlockDeferred(effectiveRootIds[0], "end")
       return
     }
-    await insertBlockRpc({
-      parentId: effectiveParentForRoots,
-      afterBlockId: null,
-      kind: { type: "paragraph" },
-      content: [],
-      focusPos: "start",
-    })
+    setCreatingFirstBlock(true)
+    try {
+      await insertBlockRpc({
+        parentId: effectiveParentForRoots,
+        afterBlockId: null,
+        kind: { type: "paragraph" },
+        content: [],
+        focusPos: "start",
+      })
+    } finally {
+      setCreatingFirstBlock(false)
+    }
   }, [effectiveParentForRoots, effectiveRootIds, focusBlockDeferred, insertBlockRpc])
 
   const handleAppendBlankParagraph = React.useCallback(async () => {
@@ -1744,7 +1831,8 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
     <div
       style={{ fontSize: `${fontSize}px` }}
       className={cn(
-        "flex flex-col text-ink leading-relaxed",
+        "flex flex-col text-ink",
+        compactNoteMode ? "leading-snug" : "leading-relaxed",
         FONT_FAMILY_CLASSES[fontFamily] ?? "font-hand",
       )}
     >
@@ -1799,14 +1887,16 @@ export function PageEditor(props: PageEditorProps): React.JSX.Element {
       {/* Block Tree */}
       <div className="flex flex-col gap-0.5">
         {effectiveRootIds.length === 0 ? (
-          <button
-            type="button"
-            data-testid="empty-editor-click-target"
-            onClick={() => void handleFocusOrCreateFirstBlock()}
-            className="w-full py-4 text-start text-sm italic text-pencil-text/65 hover:text-ink"
-          >
-            Click to start writing, or type &lsquo;/&rsquo; for commands...
-          </button>
+          !creatingFirstBlock ? (
+            <button
+              type="button"
+              data-testid="empty-editor-click-target"
+              onClick={() => void handleFocusOrCreateFirstBlock()}
+              className="w-full py-4 text-start text-sm italic text-pencil-text/65 hover:text-ink"
+            >
+              Click to start writing, or type &lsquo;/&rsquo; for commands...
+            </button>
+          ) : null
         ) : (
           renderSiblingList(effectiveRootIds, 0)
         )}

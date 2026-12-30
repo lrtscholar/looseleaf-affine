@@ -66,10 +66,13 @@ const CODE_LANGUAGES = [
 
 let mermaidInitialized = false
 let mermaidRenderSeq = 0
+const mermaidSvgCache = new Map<string, string>()
 
 async function renderMermaidSvg(code: string): Promise<{ svg?: string; error?: string }> {
   const trimmed = code.trim()
   if (!trimmed) return { svg: "" }
+  const cached = mermaidSvgCache.get(trimmed)
+  if (cached !== undefined) return { svg: cached }
   try {
     const mod = await import("mermaid")
     const mermaid = mod.default ?? mod
@@ -84,6 +87,11 @@ async function renderMermaidSvg(code: string): Promise<{ svg?: string; error?: s
     }
     const id = `ll-mermaid-${++mermaidRenderSeq}`
     const result = await mermaid.render(id, trimmed)
+    if (mermaidSvgCache.size > 64) {
+      const oldest = mermaidSvgCache.keys().next().value
+      if (oldest !== undefined) mermaidSvgCache.delete(oldest)
+    }
+    mermaidSvgCache.set(trimmed, result.svg)
     return { svg: result.svg }
   } catch (err) {
     return {
@@ -151,11 +159,14 @@ export function CodeBlockView({
   if (block.kind.type !== "code") return null
   const kind = block.kind
   const sourceCode = spansToPlainText(block.content)
+  const isMermaid = kind.language.toLowerCase() === "mermaid"
   const [localCode, setLocalCode] = React.useState(sourceCode)
   const [editing, setEditing] = React.useState(sourceCode.trim().length === 0)
   const [darkTone, setDarkTone] = React.useState(true)
   const [caption, setCaption] = React.useState(kind.caption)
-  const [mermaidSvg, setMermaidSvg] = React.useState<string>("")
+  const [mermaidSvg, setMermaidSvg] = React.useState<string>(() =>
+    isMermaid ? (mermaidSvgCache.get(sourceCode.trim()) ?? "") : "",
+  )
   const [mermaidError, setMermaidError] = React.useState<string | null>(null)
   const composingRef = React.useRef(false)
   const captionComposingRef = React.useRef(false)
@@ -168,7 +179,6 @@ export function CodeBlockView({
     if (!captionComposingRef.current) setCaption(kind.caption)
   }, [kind.caption])
 
-  const isMermaid = kind.language.toLowerCase() === "mermaid"
   const isSvg = kind.language.toLowerCase() === "svg"
   const supportsPreview = isMermaid || isSvg
   const previewMode: CodePreviewMode = supportsPreview ? kind.previewMode : "code"
@@ -177,6 +187,12 @@ export function CodeBlockView({
   // Render Mermaid diagram live when in preview or split mode
   React.useEffect(() => {
     if (!isMermaid || previewMode === "code") return
+    const cached = mermaidSvgCache.get(localCode.trim())
+    if (cached !== undefined) {
+      setMermaidError(null)
+      setMermaidSvg(cached)
+      return
+    }
     let cancelled = false
     const timer = window.setTimeout(() => {
       void renderMermaidSvg(localCode).then((res) => {

@@ -135,7 +135,7 @@ export function DocSurface({
               customPropertyDefs={customPropertyDefs}
               paperStock={paperStock}
               fontFamily={settings.fontFamily}
-              fontSize={settings.fontSize}
+              fontSize={Math.min(13, settings.fontSize)}
               fullWidth={true}
               displayDocInfo={false}
               displayBacklinks={false}

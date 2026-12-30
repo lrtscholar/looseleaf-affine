@@ -95,7 +95,7 @@ export interface DocHeaderProps {
   onApplyTemplate: (templateDocId: string) => Promise<void>
 }
 
-export function DocHeader({
+export const DocHeader = React.memo(function DocHeader({
   workspaceId,
   doc,
   allDocs,
@@ -111,6 +111,7 @@ export function DocHeader({
   const [titleValue, setTitleValue] = React.useState(doc.meta.title)
   const titleComposingRef = React.useRef(false)
   const titleSaveTimerRef = React.useRef<number | undefined>(undefined)
+  const titleTextareaRef = React.useRef<HTMLTextAreaElement | null>(null)
 
   const [iconPickerOpen, setIconPickerOpen] = React.useState(false)
   const [iconTab, setIconTab] = React.useState<"icons" | "stickers" | "emoji">("icons")
@@ -124,6 +125,39 @@ export function DocHeader({
   const [templatePopoverOpen, setTemplatePopoverOpen] = React.useState(false)
 
   const coverFileInputRef = React.useRef<HTMLInputElement | null>(null)
+
+  const lastTitleWidthRef = React.useRef<number>(0)
+
+  const syncTitleHeight = React.useCallback(() => {
+    const el = titleTextareaRef.current
+    if (!el) return
+    const prev = el.style.height
+    el.style.height = "auto"
+    const next = `${el.scrollHeight}px`
+    el.style.height = next !== prev ? next : prev
+  }, [])
+
+  React.useLayoutEffect(() => {
+    syncTitleHeight()
+  }, [titleValue, syncTitleHeight])
+
+  React.useEffect(() => {
+    const el = titleTextareaRef.current
+    if (!el) return
+    lastTitleWidthRef.current = el.clientWidth
+    const ro = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? el.clientWidth
+      if (Math.abs(width - lastTitleWidthRef.current) > 0.5) {
+        lastTitleWidthRef.current = width
+        syncTitleHeight()
+      }
+    })
+    ro.observe(el)
+    if (document.fonts && document.fonts.ready) {
+      void document.fonts.ready.then(syncTitleHeight)
+    }
+    return () => ro.disconnect()
+  }, [syncTitleHeight])
 
   React.useEffect(() => {
     setLocalTags(tags)
@@ -400,8 +434,9 @@ export function DocHeader({
           </Popover>
         ) : null}
 
-        <input
-          type="text"
+        <textarea
+          ref={titleTextareaRef}
+          rows={1}
           value={titleValue}
           data-testid="doc-title-input"
           aria-label="Document title"
@@ -411,12 +446,12 @@ export function DocHeader({
           }}
           onCompositionEnd={(e) => {
             titleComposingRef.current = false
-            const val = e.currentTarget.value
+            const val = e.currentTarget.value.replace(/\r?\n/g, " ")
             setTitleValue(val)
             scheduleTitlePersist(val, true)
           }}
           onChange={(e) => {
-            const val = e.target.value
+            const val = e.target.value.replace(/\r?\n/g, " ")
             setTitleValue(val)
             if (!titleComposingRef.current) {
               scheduleTitlePersist(val, false)
@@ -434,7 +469,7 @@ export function DocHeader({
               onFocusFirstBlock()
             }
           }}
-          className="w-full min-w-0 bg-transparent font-script text-[2.25rem] leading-[1.15] font-bold text-ink placeholder:text-pencil-text/50 focus:outline-none sm:text-[2.6rem]"
+          className="block w-full min-w-0 resize-none overflow-hidden bg-transparent font-script text-[1.75rem] leading-tight font-bold break-words text-ink placeholder:text-pencil-text/50 focus:outline-none sm:text-[2.6rem]"
         />
       </div>
 
@@ -635,7 +670,26 @@ export function DocHeader({
       )}
     </header>
   )
-}
+}, (prev, next) => {
+  return (
+    prev.workspaceId === next.workspaceId &&
+    prev.doc.id === next.doc.id &&
+    prev.doc.meta.title === next.doc.meta.title &&
+    prev.doc.meta.icon === next.doc.meta.icon &&
+    prev.doc.meta.coverBlobHash === next.doc.meta.coverBlobHash &&
+    prev.doc.meta.tags === next.doc.meta.tags &&
+    prev.doc.meta.properties === next.doc.meta.properties &&
+    prev.doc.meta.isTemplate === next.doc.meta.isTemplate &&
+    prev.doc.meta.isJournal === next.doc.meta.isJournal &&
+    prev.doc.meta.journalDate === next.doc.meta.journalDate &&
+    prev.doc.rootBlockIds.length === next.doc.rootBlockIds.length &&
+    prev.tags === next.tags &&
+    prev.customPropertyDefs === next.customPropertyDefs &&
+    prev.displayDocInfo === next.displayDocInfo &&
+    prev.isEmptyDoc === next.isEmptyDoc &&
+    prev.allDocs === next.allDocs
+  )
+})
 
 function CustomPropertyEditor({
   def,

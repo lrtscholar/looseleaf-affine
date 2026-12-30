@@ -93,7 +93,7 @@ export function EdgelessToolbar({
 
   const toolBtnClass = (active: boolean) =>
     cn(
-      "relative flex size-9 items-center justify-center rounded-md transition-colors",
+      "relative flex size-8 shrink-0 items-center justify-center rounded-md transition-colors",
       active
         ? "bg-marker text-primary-foreground shadow-xs"
         : "text-ink hover:bg-paper-shade",
@@ -103,7 +103,7 @@ export function EdgelessToolbar({
 
   return (
     <div
-      className="pointer-events-auto absolute bottom-4 left-1/2 z-30 max-w-[calc(100vw-2rem)] -translate-x-1/2"
+      className="pointer-events-auto absolute bottom-3 left-1/2 z-30 max-w-[calc(100%-1.5rem)] -translate-x-1/2"
       onPointerDown={(e) => e.stopPropagation()}
     >
       <Paper
@@ -111,7 +111,7 @@ export function EdgelessToolbar({
         stock="slip"
         tilt={false}
         shadow="paper"
-        className="flex flex-wrap items-center justify-center gap-0.5 rounded-xl border border-pencil-mark/70 px-2 py-1.5"
+        className="flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-xl border border-pencil-mark/70 px-1.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Select (V) */}
         <Tooltip>
@@ -153,7 +153,7 @@ export function EdgelessToolbar({
           <TooltipContent>Hand / Pan (H or Space)</TooltipContent>
         </Tooltip>
 
-        <div className="mx-1 h-5 w-px bg-pencil-mark/40" />
+        <div className="mx-0.5 h-5 w-px shrink-0 bg-pencil-mark/40" />
 
         {/* Note Card (N) */}
         <Tooltip>
@@ -383,7 +383,7 @@ export function EdgelessToolbar({
           </PopoverContent>
         </Popover>
 
-        <div className="mx-1 h-5 w-px bg-pencil-mark/40" />
+        <div className="mx-0.5 h-5 w-px shrink-0 bg-pencil-mark/40" />
 
         {/* Freehand Brush / Pen (P) */}
         <Popover
@@ -561,7 +561,7 @@ export function EdgelessToolbar({
           <TooltipContent>Vector Stroke Eraser (E)</TooltipContent>
         </Tooltip>
 
-        <div className="mx-1 h-5 w-px bg-pencil-mark/40" />
+        <div className="mx-0.5 h-5 w-px shrink-0 bg-pencil-mark/40" />
 
         {/* Mindmap (M) */}
         <Popover
@@ -810,7 +810,7 @@ export function EdgelessToolbar({
           }}
         />
 
-        <div className="mx-1 h-5 w-px bg-pencil-mark/40" />
+        <div className="mx-0.5 h-5 w-px shrink-0 bg-pencil-mark/40" />
 
         {/* Undo / Redo */}
         <Tooltip>
@@ -821,7 +821,7 @@ export function EdgelessToolbar({
               aria-label="Undo"
               disabled={!canUndo}
               onClick={onUndo}
-              className="flex size-8 items-center justify-center rounded-md text-ink transition-colors hover:bg-paper-shade disabled:opacity-35"
+              className="flex size-8 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-paper-shade disabled:opacity-35"
             >
               <Icon name="undo-2" size={15} />
             </button>
@@ -837,7 +837,7 @@ export function EdgelessToolbar({
               aria-label="Redo"
               disabled={!canRedo}
               onClick={onRedo}
-              className="flex size-8 items-center justify-center rounded-md text-ink transition-colors hover:bg-paper-shade disabled:opacity-35"
+              className="flex size-8 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-paper-shade disabled:opacity-35"
             >
               <Icon name="redo-2" size={15} />
             </button>
@@ -845,7 +845,7 @@ export function EdgelessToolbar({
           <TooltipContent>Redo (⇧⌘Z)</TooltipContent>
         </Tooltip>
 
-        <div className="mx-1 h-5 w-px bg-pencil-mark/40" />
+        <div className="mx-0.5 h-5 w-px shrink-0 bg-pencil-mark/40" />
 
         {/* Presentation / Slide Mode */}
         <Tooltip>
@@ -855,7 +855,7 @@ export function EdgelessToolbar({
               data-testid="btn-presentation"
               aria-label="Start Presentation Mode"
               onClick={onStartPresentation}
-              className="flex h-8 items-center gap-1 rounded-md bg-accent px-2.5 font-hand text-xs font-bold text-ink transition-colors hover:brightness-95"
+              className="flex h-8 shrink-0 items-center gap-1 rounded-md bg-accent px-2 font-hand text-xs font-bold text-ink transition-colors hover:brightness-95"
             >
               <Icon name="play" size={14} />
               <span className="hidden md:inline">Present</span>
@@ -872,7 +872,7 @@ export function EdgelessToolbar({
               data-testid="btn-export-svg"
               aria-label="Export Canvas as SVG"
               onClick={onExportSvg}
-              className="flex size-8 items-center justify-center rounded-md text-ink transition-colors hover:bg-paper-shade"
+              className="flex size-8 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-paper-shade"
             >
               <Icon name="download" size={15} />
             </button>
@@ -888,7 +888,7 @@ export function EdgelessToolbar({
               data-testid="btn-export-png"
               aria-label="Export Canvas as PNG"
               onClick={onExportPng}
-              className="flex size-8 items-center justify-center rounded-md text-ink transition-colors hover:bg-paper-shade"
+              className="flex size-8 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-paper-shade"
             >
               <Icon name="camera" size={15} />
             </button>

@@ -22,7 +22,7 @@ export function InkSvg({ kind, frame, still, ref }: { kind: string; frame: Frame
         top: -pad,
         width: `calc(100% + ${2 * pad}px)`,
         height: `calc(100% + ${2 * pad}px)`,
-        overflow: "visible",
+        overflow: "hidden",
         zIndex: -1,
       }}
     >

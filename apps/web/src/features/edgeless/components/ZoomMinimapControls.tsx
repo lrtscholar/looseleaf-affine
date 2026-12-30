@@ -51,7 +51,6 @@ export function ZoomMinimapControls({
   onToggleSnapToGrid,
   onToggleMinimap,
   onPanToWorldCenter,
-  onSwitchToPageMode,
 }: ZoomMinimapControlsProps) {
   const [bgOpen, setBgOpen] = React.useState(false)
   const minimapRef = React.useRef<HTMLDivElement>(null)
@@ -84,8 +83,8 @@ export function ZoomMinimapControls({
 
     const worldW = Math.max(400, maxX - minX)
     const worldH = Math.max(300, maxY - minY)
-    const mapW = 196
-    const mapH = 128
+    const mapW = 180
+    const mapH = 114
     const scale = Math.min((mapW - 12) / worldW, (mapH - 12) / worldH)
     const offsetX = (mapW - worldW * scale) * 0.5
     const offsetY = (mapH - worldH * scale) * 0.5
@@ -106,16 +105,16 @@ export function ZoomMinimapControls({
 
   return (
     <>
-      {/* Bottom-Left Zoom & View Controls */}
+      {/* Top-Left Compact Zoom & View Controls */}
       <div
-        className="pointer-events-auto absolute bottom-4 left-4 z-30 flex items-center gap-2"
+        className="pointer-events-auto absolute top-3 left-3 z-30 flex max-w-[calc(100%-1.5rem)] items-center gap-2"
         onPointerDown={(e) => e.stopPropagation()}
       >
         <Paper
           stock="slip"
           tilt={false}
           shadow="lift"
-          className="flex items-center gap-0.5 rounded-md border border-pencil-mark/60 px-1.5 py-1"
+          className="flex flex-nowrap items-center gap-0.5 rounded-md border border-pencil-mark/60 px-1 py-0.5"
         >
           <Tooltip>
             <TooltipTrigger asChild>
@@ -123,7 +122,7 @@ export function ZoomMinimapControls({
                 type="button"
                 aria-label="Zoom out"
                 onClick={onZoomOut}
-                className="flex size-7 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade"
+                className="flex size-7 shrink-0 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade"
               >
                 <Icon name="minus" size={14} />
               </button>
@@ -138,7 +137,7 @@ export function ZoomMinimapControls({
                 data-testid="zoom-display"
                 aria-label="Reset zoom to 100%"
                 onClick={onZoomReset}
-                className="min-w-12 rounded px-1.5 py-1 text-center font-mono text-xs font-semibold text-ink transition-colors hover:bg-paper-shade"
+                className="min-w-11 shrink-0 rounded px-1 py-1 text-center font-mono text-xs font-semibold text-ink transition-colors hover:bg-paper-shade"
               >
                 {Math.round(viewport.zoom * 100)}%
               </button>
@@ -152,7 +151,7 @@ export function ZoomMinimapControls({
                 type="button"
                 aria-label="Zoom in"
                 onClick={onZoomIn}
-                className="flex size-7 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade"
+                className="flex size-7 shrink-0 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade"
               >
                 <Icon name="plus" size={14} />
               </button>
@@ -160,7 +159,7 @@ export function ZoomMinimapControls({
             <TooltipContent>Zoom In (+)</TooltipContent>
           </Tooltip>
 
-          <div className="mx-1 h-4 w-px bg-pencil-mark/40" />
+          <div className="mx-0.5 h-4 w-px shrink-0 bg-pencil-mark/40" />
 
           <Tooltip>
             <TooltipTrigger asChild>
@@ -169,7 +168,7 @@ export function ZoomMinimapControls({
                 data-testid="btn-fit-screen"
                 aria-label="Fit to screen"
                 onClick={onFitScreen}
-                className="flex size-7 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade"
+                className="flex size-7 shrink-0 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade"
               >
                 <Icon name="frame" size={14} />
               </button>
@@ -185,7 +184,7 @@ export function ZoomMinimapControls({
                 aria-label="Fit selection"
                 disabled={selectedIds.size === 0}
                 onClick={onFitSelection}
-                className="flex size-7 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade disabled:opacity-40"
+                className="flex size-7 shrink-0 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade disabled:opacity-40"
               >
                 <Icon name="search" size={14} />
               </button>
@@ -193,7 +192,7 @@ export function ZoomMinimapControls({
             <TooltipContent>Fit Selection (Shift+2)</TooltipContent>
           </Tooltip>
 
-          <div className="mx-1 h-4 w-px bg-pencil-mark/40" />
+          <div className="mx-0.5 h-4 w-px shrink-0 bg-pencil-mark/40" />
 
           {/* Background Switcher */}
           <Popover open={bgOpen} onOpenChange={setBgOpen}>
@@ -204,7 +203,7 @@ export function ZoomMinimapControls({
                     type="button"
                     data-testid="btn-background-switcher"
                     aria-label="Switch canvas surface background"
-                    className="flex size-7 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade"
+                    className="flex size-7 shrink-0 items-center justify-center rounded text-ink transition-colors hover:bg-paper-shade"
                   >
                     <Icon name="layout-dashboard" size={14} />
                   </button>
@@ -212,7 +211,7 @@ export function ZoomMinimapControls({
               </TooltipTrigger>
               <TooltipContent>Surface Background</TooltipContent>
             </Tooltip>
-            <PopoverContent side="top" align="start" className="w-44 p-2">
+            <PopoverContent side="bottom" align="start" className="w-44 p-2">
               <div className="mb-1 px-1.5 font-hand text-xs font-bold text-ink-muted">
                 Desk Surface
               </div>
@@ -250,7 +249,7 @@ export function ZoomMinimapControls({
                 aria-pressed={snapToGrid}
                 onClick={onToggleSnapToGrid}
                 className={cn(
-                  "flex size-7 items-center justify-center rounded transition-colors",
+                  "flex size-7 shrink-0 items-center justify-center rounded transition-colors",
                   snapToGrid
                     ? "bg-accent text-ink-you"
                     : "text-ink hover:bg-paper-shade",
@@ -271,7 +270,7 @@ export function ZoomMinimapControls({
                 aria-pressed={showMinimap}
                 onClick={onToggleMinimap}
                 className={cn(
-                  "flex size-7 items-center justify-center rounded transition-colors",
+                  "flex size-7 shrink-0 items-center justify-center rounded transition-colors",
                   showMinimap
                     ? "bg-accent text-ink-you"
                     : "text-ink hover:bg-paper-shade",
@@ -282,33 +281,13 @@ export function ZoomMinimapControls({
             </TooltipTrigger>
             <TooltipContent>Minimap ({showMinimap ? "Visible" : "Hidden"})</TooltipContent>
           </Tooltip>
-
-          {onSwitchToPageMode && (
-            <>
-              <div className="mx-1 h-4 w-px bg-pencil-mark/40" />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Switch to Page Mode"
-                    onClick={onSwitchToPageMode}
-                    className="flex h-7 items-center gap-1 rounded px-2 font-hand text-xs font-bold text-ink transition-colors hover:bg-paper-shade"
-                  >
-                    <Icon name="book-open" size={13} />
-                    <span className="hidden sm:inline">Page</span>
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>Switch to Page Mode</TooltipContent>
-              </Tooltip>
-            </>
-          )}
         </Paper>
       </div>
 
       {/* Bottom-Right Interactive Minimap */}
       {showMinimap && (
         <div
-          className="pointer-events-auto absolute right-4 bottom-4 z-30"
+          className="pointer-events-auto absolute right-3 bottom-3 z-30"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <Paper
